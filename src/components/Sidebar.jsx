@@ -1,3 +1,4 @@
+import { useState, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import {
   LayoutDashboard,
@@ -14,15 +15,34 @@ import {
   FileText,
   Users2,
   ClipboardCheck,
+  X,
 } from "lucide-react";
 import logo from "../assets/logo.png";
 
 const Sidebar = ({ role: propRole }) => {
+  const [isOpen, setIsOpen] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
 
   const user = JSON.parse(localStorage.getItem("admin_user") || "{}");
   const role = propRole || user?.role || "admin";
+
+  useEffect(() => {
+    const handleToggle = () => setIsOpen((prev) => !prev);
+    const handleClose = () => setIsOpen(false);
+
+    window.addEventListener("toggle-erp-sidebar", handleToggle);
+    window.addEventListener("close-erp-sidebar", handleClose);
+
+    return () => {
+      window.removeEventListener("toggle-erp-sidebar", handleToggle);
+      window.removeEventListener("close-erp-sidebar", handleClose);
+    };
+  }, []);
+
+  useEffect(() => {
+    setIsOpen(false);
+  }, [location.pathname]);
 
   const handleLogout = () => {
     localStorage.clear();
@@ -56,7 +76,6 @@ const Sidebar = ({ role: propRole }) => {
     { label: "Create SOP", icon: FileText, path: "/hr/sop" },
   ];
 
-  // Trainer Menu including Team Attendance
   const trainerNavItems = [
     { label: "Trainer Dashboard", icon: LayoutDashboard, path: "/tl" },
     { label: "Attendance Logs", icon: CalendarCheck, path: "/tl/attendance" },
@@ -103,55 +122,81 @@ const Sidebar = ({ role: propRole }) => {
   };
 
   return (
-    <aside className="w-64 bg-white border-r border-slate-100 flex flex-col justify-between p-5 shrink-0 min-h-screen">
-      <div>
-        <div className="flex items-center gap-3 px-2 py-3 mb-6">
-          <img src={logo} alt="Ecurve Logo" className="h-9 object-contain" />
-          <div>
-            <h2 className="text-sm font-bold text-slate-800 tracking-wide">
-              ECURVE ERP
-            </h2>
-            <span
-              className={`text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full border ${roleBadgeStyle}`}
+    <>
+      {isOpen && (
+        <div
+          onClick={() => setIsOpen(false)}
+          className="fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-xs lg:hidden"
+        />
+      )}
+
+      <aside
+        className={`fixed inset-y-0 left-0 z-50 w-64 bg-white border-r border-slate-100 flex flex-col justify-between p-5 shrink-0 transition-transform duration-300 ease-in-out lg:static lg:translate-x-0 min-h-screen ${
+          isOpen ? "translate-x-0 shadow-2xl" : "-translate-x-full"
+        }`}
+      >
+        <div className="flex flex-col h-full overflow-hidden">
+          <div className="flex items-center justify-between px-2 py-3 mb-4">
+            <div className="flex items-center gap-3">
+              <img
+                src={logo}
+                alt="Ecurve Logo"
+                className="h-8 sm:h-9 object-contain"
+              />
+              <div>
+                <h2 className="text-sm font-bold text-slate-800 tracking-wide">
+                  ECURVE ERP
+                </h2>
+                <span
+                  className={`text-[9px] sm:text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full border ${roleBadgeStyle}`}
+                >
+                  {roleLabel}
+                </span>
+              </div>
+            </div>
+
+            <button
+              onClick={() => setIsOpen(false)}
+              className="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 lg:hidden cursor-pointer"
             >
-              {roleLabel}
-            </span>
+              <X className="h-5 w-5" />
+            </button>
           </div>
+
+          <nav className="space-y-1.5 overflow-y-auto pr-1 flex-1">
+            {currentNavItems.map((item) => {
+              const Icon = item.icon;
+              const active = location.pathname === item.path;
+
+              return (
+                <button
+                  key={item.label}
+                  onClick={() => navigate(item.path)}
+                  className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+                    active
+                      ? getActiveTabStyle()
+                      : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                  }`}
+                >
+                  <Icon className="h-4 w-4 shrink-0" />
+                  <span className="truncate">{item.label}</span>
+                </button>
+              );
+            })}
+          </nav>
         </div>
 
-        <nav className="space-y-1.5">
-          {currentNavItems.map((item) => {
-            const Icon = item.icon;
-            const active = location.pathname === item.path;
-
-            return (
-              <button
-                key={item.label}
-                onClick={() => navigate(item.path)}
-                className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                  active
-                    ? getActiveTabStyle()
-                    : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
-                }`}
-              >
-                <Icon className="h-4 w-4 shrink-0" />
-                <span className="truncate">{item.label}</span>
-              </button>
-            );
-          })}
-        </nav>
-      </div>
-
-      <div className="pt-4 border-t border-slate-100">
-        <button
-          onClick={handleLogout}
-          className="w-full flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition-colors cursor-pointer"
-        >
-          <LogOut className="h-4 w-4" />
-          <span>Logout</span>
-        </button>
-      </div>
-    </aside>
+        <div className="pt-4 border-t border-slate-100">
+          <button
+            onClick={handleLogout}
+            className="w-full flex items-center justify-center sm:justify-start gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition-colors cursor-pointer"
+          >
+            <LogOut className="h-4 w-4" />
+            <span>Logout</span>
+          </button>
+        </div>
+      </aside>
+    </>
   );
 };
 

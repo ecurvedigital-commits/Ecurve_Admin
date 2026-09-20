@@ -96,7 +96,6 @@ function App() {
           }
         />
 
-        {/* Admin Routes */}
         <Route
           path="/admin"
           element={
@@ -146,7 +145,6 @@ function App() {
           }
         />
 
-        {/* HR Routes */}
         <Route
           path="/hr"
           element={
@@ -188,7 +186,6 @@ function App() {
           }
         />
 
-        {/* Trainer Routes */}
         <Route
           path="/tl"
           element={
