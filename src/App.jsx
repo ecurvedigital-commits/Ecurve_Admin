@@ -21,45 +21,71 @@ import TlAllocations from "./pages/tl/TlAllocations.jsx";
 import TlAssignTasks from "./pages/tl/TlAssignTasks.jsx";
 import TlSubmissions from "./pages/tl/TlSubmissions.jsx";
 
+const getToken = () => {
+  return localStorage.getItem("admin_token") || localStorage.getItem("token");
+};
+
+const getUser = () => {
+  try {
+    return JSON.parse(localStorage.getItem("admin_user") || "{}");
+  } catch {
+    return {};
+  }
+};
+
+const getRolePath = (role = "") => {
+  const r = role.toLowerCase();
+  if (r === "hr") return "/hr";
+  if (r === "trainer" || r === "tl") return "/tl";
+  return "/admin";
+};
+
 const ProtectedRoute = ({ children, allowedRoles }) => {
-  const token = localStorage.getItem("token");
-  const user = JSON.parse(localStorage.getItem("admin_user") || "{}");
-  const role = user?.role;
+  const token = getToken();
+  const user = getUser();
+  const role = (user?.role || "").toLowerCase();
 
   if (!token) {
     return <Navigate to="/login" replace />;
   }
 
-  if (allowedRoles && !allowedRoles.includes(role)) {
-    if (role === "hr") return <Navigate to="/hr" replace />;
-    if (role === "trainer" || role === "tl")
-      return <Navigate to="/tl" replace />;
-    return <Navigate to="/admin" replace />;
+  if (allowedRoles) {
+    const normalizedRoles = allowedRoles.map((r) => r.toLowerCase());
+    if (!normalizedRoles.includes(role)) {
+      return <Navigate to={getRolePath(role)} replace />;
+    }
   }
 
   return children;
 };
 
 const PublicRoute = ({ children }) => {
-  const token = localStorage.getItem("token");
-  const user = JSON.parse(localStorage.getItem("admin_user") || "{}");
-  const role = user?.role;
+  const token = getToken();
+  const user = getUser();
 
   if (token) {
-    if (role === "hr") return <Navigate to="/hr" replace />;
-    if (role === "trainer" || role === "tl")
-      return <Navigate to="/tl" replace />;
-    return <Navigate to="/admin" replace />;
+    return <Navigate to={getRolePath(user?.role)} replace />;
   }
 
   return children;
+};
+
+const DefaultRedirect = () => {
+  const token = getToken();
+  const user = getUser();
+
+  if (!token) {
+    return <Navigate to="/login" replace />;
+  }
+
+  return <Navigate to={getRolePath(user?.role)} replace />;
 };
 
 function App() {
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/" element={<Navigate to="/login" replace />} />
+        <Route path="/" element={<DefaultRedirect />} />
 
         <Route
           path="/login"
@@ -70,6 +96,7 @@ function App() {
           }
         />
 
+        {/* Admin Routes */}
         <Route
           path="/admin"
           element={
@@ -119,6 +146,7 @@ function App() {
           }
         />
 
+        {/* HR Routes */}
         <Route
           path="/hr"
           element={
@@ -160,6 +188,7 @@ function App() {
           }
         />
 
+        {/* Trainer Routes */}
         <Route
           path="/tl"
           element={
@@ -217,7 +246,7 @@ function App() {
           }
         />
 
-        <Route path="*" element={<Navigate to="/login" replace />} />
+        <Route path="*" element={<DefaultRedirect />} />
       </Routes>
     </BrowserRouter>
   );
