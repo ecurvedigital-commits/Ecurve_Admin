@@ -60,11 +60,7 @@ const Sidebar = ({ role: propRole }) => {
     { label: "Create Profile", icon: UserPlus, path: "/admin/create-profile" },
     { label: "Salary & Attendance", icon: DollarSign, path: "/admin/salary" },
     { label: "Upload Projects", icon: FolderPlus, path: "/admin/projects" },
-    {
-      label: "Daily Project Tasks",
-      icon: ListTodo,
-      path: "/admin/daily-tasks",
-    },
+    { label: "Daily Tasks", icon: ListTodo, path: "/admin/daily-tasks" },
   ];
 
   const hrNavItems = [
@@ -74,6 +70,7 @@ const Sidebar = ({ role: propRole }) => {
     { label: "Leave Approvals", icon: CalendarOff, path: "/hr/leaves" },
     { label: "Send Alerts", icon: BellRing, path: "/hr/alerts" },
     { label: "Create SOP", icon: FileText, path: "/hr/sop" },
+    { label: "Daily Tasks", icon: ListTodo, path: "/hr/daily-tasks" },
   ];
 
   const trainerNavItems = [
@@ -82,7 +79,7 @@ const Sidebar = ({ role: propRole }) => {
     { label: "Leave Approvals", icon: CalendarOff, path: "/tl/leaves" },
     { label: "Assigned Projects", icon: FolderGit2, path: "/tl/projects" },
     { label: "Employee Allocation", icon: Users2, path: "/tl/allocations" },
-    { label: "Daily Task Assign", icon: ListTodo, path: "/tl/assign-tasks" },
+    { label: "Daily Tasks", icon: ListTodo, path: "/tl/daily-tasks" },
     {
       label: "Employee Task Updates",
       icon: ClipboardCheck,

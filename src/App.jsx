@@ -1,18 +1,20 @@
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import Login from "./pages/Login.jsx";
 
+// Admin Imports
 import AdminDashboard from "./pages/admin/AdminDashboard";
 import AttendanceMonitoring from "./pages/admin/AttendanceMonitoring";
 import CreateProfile from "./pages/admin/CreateProfile";
 import SalaryManagement from "./pages/admin/SalaryManagement";
 import ProjectManagement from "./pages/admin/ProjectManagement";
-import DailyProjectTasks from "./pages/admin/DailyProjectTasks";
 
+// HR Imports
 import HrDashboard from "./pages/hr/HrDashboard.jsx";
 import HrProfile from "./pages/hr/HrProfile.jsx";
 import HrLeaves from "./pages/hr/HrLeaves.jsx";
 import HrSop from "./pages/hr/HrSop.jsx";
 
+// Trainer/TL Imports
 import TlDashboard from "./pages/tl/TlDashboard.jsx";
 import TlAttendance from "./pages/tl/TlAttendance.jsx";
 import TlLeaves from "./pages/tl/TlLeaves.jsx";
@@ -20,6 +22,10 @@ import TlProjects from "./pages/tl/TlProjects.jsx";
 import TlAllocations from "./pages/tl/TlAllocations.jsx";
 import TlAssignTasks from "./pages/tl/TlAssignTasks.jsx";
 import TlSubmissions from "./pages/tl/TlSubmissions.jsx";
+
+// New Daily Tasks Component (Jo abhi banaya tha)
+// File path apne hisaab se adjust kar lena
+import DailyTasks from "./pages/DailyTasks.jsx";
 
 const getToken = () => {
   return localStorage.getItem("admin_token") || localStorage.getItem("token");
@@ -96,6 +102,7 @@ function App() {
           }
         />
 
+        {/* ================= ADMIN ROUTES ================= */}
         <Route
           path="/admin"
           element={
@@ -140,11 +147,12 @@ function App() {
           path="/admin/daily-tasks"
           element={
             <ProtectedRoute allowedRoles={["admin"]}>
-              <DailyProjectTasks />
+              <DailyTasks />
             </ProtectedRoute>
           }
         />
 
+        {/* ================= HR ROUTES ================= */}
         <Route
           path="/hr"
           element={
@@ -185,7 +193,16 @@ function App() {
             </ProtectedRoute>
           }
         />
+        <Route
+          path="/hr/daily-tasks"
+          element={
+            <ProtectedRoute allowedRoles={["hr", "admin"]}>
+              <DailyTasks />
+            </ProtectedRoute>
+          }
+        />
 
+        {/* ================= TRAINER / TL ROUTES ================= */}
         <Route
           path="/tl"
           element={
@@ -242,7 +259,16 @@ function App() {
             </ProtectedRoute>
           }
         />
+        <Route
+          path="/tl/daily-tasks"
+          element={
+            <ProtectedRoute allowedRoles={["trainer", "tl", "admin"]}>
+              <DailyTasks />
+            </ProtectedRoute>
+          }
+        />
 
+        {/* ================= FALLBACK ================= */}
         <Route path="*" element={<DefaultRedirect />} />
       </Routes>
     </BrowserRouter>
