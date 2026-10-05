@@ -15,6 +15,7 @@ import {
   FileText,
   Users2,
   ClipboardCheck,
+  UserCheck,
   X,
 } from "lucide-react";
 import logo from "../assets/logo.png";
@@ -61,6 +62,7 @@ const Sidebar = ({ role: propRole }) => {
     { label: "Salary & Attendance", icon: DollarSign, path: "/admin/salary" },
     { label: "Upload Projects", icon: FolderPlus, path: "/admin/projects" },
     { label: "Daily Tasks", icon: ListTodo, path: "/admin/daily-tasks" },
+    { label: "Active Clients", icon: UserCheck, path: "/admin/active-clients" },
   ];
 
   const hrNavItems = [

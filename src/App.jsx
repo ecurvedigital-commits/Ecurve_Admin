@@ -26,6 +26,7 @@ import TlSubmissions from "./pages/tl/TlSubmissions.jsx";
 // New Daily Tasks Component (Jo abhi banaya tha)
 // File path apne hisaab se adjust kar lena
 import DailyTasks from "./pages/DailyTasks.jsx";
+import ActiveClients from "./pages/admin/ActiveClients.jsx";
 
 const getToken = () => {
   return localStorage.getItem("admin_token") || localStorage.getItem("token");
@@ -251,6 +252,7 @@ function App() {
             </ProtectedRoute>
           }
         />
+        <Route path="/admin/active-clients" element={<ActiveClients />} />
         <Route
           path="/tl/submissions"
           element={

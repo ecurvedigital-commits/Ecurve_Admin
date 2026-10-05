@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import Sidebar from "../../components/Sidebar";
 import Topbar from "../../components/Topbar";
-import { Search, Loader2, CalendarCheck } from "lucide-react";
+import { Search, Loader2, X } from "lucide-react";
 import { getAttendanceRecords } from "../../service/api/attendance";
 
 const AttendanceMonitoring = () => {
@@ -11,13 +11,12 @@ const AttendanceMonitoring = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [records, setRecords] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [modalImage, setModalImage] = useState(null);
 
   const fetchRecords = async () => {
     setLoading(true);
     try {
-      const params = {
-        view: viewType,
-      };
+      const params = { view: viewType };
 
       if (selectedRole) {
         params.role = selectedRole;
@@ -191,7 +190,9 @@ const AttendanceMonitoring = () => {
                       <th className="py-3 px-4">Staff Member</th>
                       <th className="py-3 px-4">Department & Role</th>
                       <th className="py-3 px-4">Date</th>
+                      <th className="py-3 px-4">Punch In Image</th>
                       <th className="py-3 px-4">Punch In Time</th>
+                      <th className="py-3 px-4">Punch Out Image</th>
                       <th className="py-3 px-4">Punch Out Time</th>
                       <th className="py-3 px-4">Total Duration</th>
                       <th className="py-3 px-4 text-right">Status</th>
@@ -247,6 +248,21 @@ const AttendanceMonitoring = () => {
                           </td>
 
                           <td className="py-3.5 px-4">
+                            {item.punchInImage ? (
+                              <img
+                                src={item.punchInImage}
+                                alt="Punch In"
+                                onClick={() => setModalImage(item.punchInImage)}
+                                className="h-9 w-9 rounded-lg object-cover border border-slate-200 cursor-pointer hover:opacity-80 transition-opacity shrink-0"
+                              />
+                            ) : (
+                              <span className="text-slate-400 text-[11px]">
+                                --
+                              </span>
+                            )}
+                          </td>
+
+                          <td className="py-3.5 px-4">
                             <span className="font-mono font-bold text-slate-800 flex items-center gap-1.5">
                               {isPunchedIn && (
                                 <span className="relative flex h-2 w-2">
@@ -264,6 +280,23 @@ const AttendanceMonitoring = () => {
                                 {item.time || "--:--:--"}
                               </span>
                             </span>
+                          </td>
+
+                          <td className="py-3.5 px-4">
+                            {item.punchOutImage ? (
+                              <img
+                                src={item.punchOutImage}
+                                alt="Punch Out"
+                                onClick={() =>
+                                  setModalImage(item.punchOutImage)
+                                }
+                                className="h-9 w-9 rounded-lg object-cover border border-slate-200 cursor-pointer hover:opacity-80 transition-opacity shrink-0"
+                              />
+                            ) : (
+                              <span className="text-slate-400 text-[11px]">
+                                --
+                              </span>
+                            )}
                           </td>
 
                           <td className="py-3.5 px-4 font-mono font-semibold text-slate-500">
@@ -298,6 +331,27 @@ const AttendanceMonitoring = () => {
           </div>
         </main>
       </div>
+
+      {modalImage && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+          <div className="relative max-w-lg w-full bg-white rounded-3xl p-4 shadow-2xl flex flex-col items-center">
+            <button
+              onClick={() => setModalImage(null)}
+              className="absolute top-4 right-4 p-2 rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200 transition-colors cursor-pointer"
+            >
+              <X className="h-5 w-5" />
+            </button>
+            <h3 className="text-sm font-bold text-slate-800 mb-3 self-start pl-2">
+              Attendance Snapshot
+            </h3>
+            <img
+              src={modalImage}
+              alt="Preview"
+              className="max-h-[75vh] w-auto rounded-2xl object-contain border border-slate-100 shadow-inner"
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 };
