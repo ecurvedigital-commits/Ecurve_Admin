@@ -309,7 +309,7 @@ const ActiveClients = () => {
           <div className="bg-white border border-slate-100 rounded-3xl p-6 sm:p-8 shadow-sm space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <h3 className="text-base font-extrabold text-slate-900">
-                Active Client Projects & Employee Submissions Review
+                Active Client Projects & Employee Submissions Review'sss
               </h3>
 
               <div className="flex items-center gap-2">
