@@ -17,6 +17,7 @@ import {
   ClipboardCheck,
   UserCheck,
   X,
+  FolderPlus as ProjectClientIcon,
 } from "lucide-react";
 import logo from "../assets/logo.png";
 
@@ -61,6 +62,11 @@ const Sidebar = ({ role: propRole }) => {
     { label: "Create Profile", icon: UserPlus, path: "/admin/create-profile" },
     { label: "Salary & Attendance", icon: DollarSign, path: "/admin/salary" },
     { label: "Upload Projects", icon: FolderPlus, path: "/admin/projects" },
+    {
+      label: "Add Project & Client",
+      icon: ProjectClientIcon,
+      path: "/admin/add-project-client",
+    },
     { label: "Daily Tasks", icon: ListTodo, path: "/admin/daily-tasks" },
     { label: "Active Clients", icon: UserCheck, path: "/admin/active-clients" },
   ];

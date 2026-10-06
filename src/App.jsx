@@ -1,20 +1,19 @@
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import Login from "./pages/Login.jsx";
 
-// Admin Imports
 import AdminDashboard from "./pages/admin/AdminDashboard";
 import AttendanceMonitoring from "./pages/admin/AttendanceMonitoring";
 import CreateProfile from "./pages/admin/CreateProfile";
 import SalaryManagement from "./pages/admin/SalaryManagement";
 import ProjectManagement from "./pages/admin/ProjectManagement";
+import AddProjectClient from "./pages/admin/AddProjectClient.jsx";
+import ActiveClients from "./pages/admin/ActiveClients.jsx";
 
-// HR Imports
 import HrDashboard from "./pages/hr/HrDashboard.jsx";
 import HrProfile from "./pages/hr/HrProfile.jsx";
 import HrLeaves from "./pages/hr/HrLeaves.jsx";
 import HrSop from "./pages/hr/HrSop.jsx";
 
-// Trainer/TL Imports
 import TlDashboard from "./pages/tl/TlDashboard.jsx";
 import TlAttendance from "./pages/tl/TlAttendance.jsx";
 import TlLeaves from "./pages/tl/TlLeaves.jsx";
@@ -23,10 +22,7 @@ import TlAllocations from "./pages/tl/TlAllocations.jsx";
 import TlAssignTasks from "./pages/tl/TlAssignTasks.jsx";
 import TlSubmissions from "./pages/tl/TlSubmissions.jsx";
 
-// New Daily Tasks Component (Jo abhi banaya tha)
-// File path apne hisaab se adjust kar lena
 import DailyTasks from "./pages/DailyTasks.jsx";
-import ActiveClients from "./pages/admin/ActiveClients.jsx";
 
 const getToken = () => {
   return localStorage.getItem("admin_token") || localStorage.getItem("token");
@@ -103,7 +99,6 @@ function App() {
           }
         />
 
-        {/* ================= ADMIN ROUTES ================= */}
         <Route
           path="/admin"
           element={
@@ -145,6 +140,14 @@ function App() {
           }
         />
         <Route
+          path="/admin/add-project-client"
+          element={
+            <ProtectedRoute allowedRoles={["admin"]}>
+              <AddProjectClient />
+            </ProtectedRoute>
+          }
+        />
+        <Route
           path="/admin/daily-tasks"
           element={
             <ProtectedRoute allowedRoles={["admin"]}>
@@ -152,8 +155,15 @@ function App() {
             </ProtectedRoute>
           }
         />
+        <Route
+          path="/admin/active-clients"
+          element={
+            <ProtectedRoute allowedRoles={["admin"]}>
+              <ActiveClients />
+            </ProtectedRoute>
+          }
+        />
 
-        {/* ================= HR ROUTES ================= */}
         <Route
           path="/hr"
           element={
@@ -203,7 +213,6 @@ function App() {
           }
         />
 
-        {/* ================= TRAINER / TL ROUTES ================= */}
         <Route
           path="/tl"
           element={
@@ -252,7 +261,6 @@ function App() {
             </ProtectedRoute>
           }
         />
-        <Route path="/admin/active-clients" element={<ActiveClients />} />
         <Route
           path="/tl/submissions"
           element={
@@ -270,7 +278,6 @@ function App() {
           }
         />
 
-        {/* ================= FALLBACK ================= */}
         <Route path="*" element={<DefaultRedirect />} />
       </Routes>
     </BrowserRouter>
