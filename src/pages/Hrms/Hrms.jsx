@@ -1,0 +1,609 @@
+import { useState, useRef, useEffect, useCallback } from "react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  ChevronDown,
+  Search,
+  CheckCircle2,
+  XCircle,
+  Clock,
+  CalendarRange,
+  IndianRupee,
+  Wallet,
+  Menu,
+  Loader2,
+  LogIn,
+  LogOut,
+} from "lucide-react";
+import Sidebar from "../../components/Sidebar";
+import { getHrmsEmployees, getHrmsMonthlyReport } from "../../service/api/hrms";
+
+const MONTHS = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
+const Hrms = () => {
+  const [employees, setEmployees] = useState([]);
+  const [selectedEmp, setSelectedEmp] = useState(null);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  const [currentDate, setCurrentDate] = useState(new Date());
+  const [calendarData, setCalendarData] = useState({});
+  const [summaryData, setSummaryData] = useState({
+    workingDays: 0,
+    weekends: 0,
+    present: 0,
+    absent: 0,
+    halfDay: 0,
+    leaves: 0,
+  });
+  const [salaryData, setSalaryData] = useState({
+    base: 0,
+    perDayRate: 0,
+    payableDays: 0,
+    totalEarnedSalary: 0,
+    deduction: 0,
+  });
+  const [metaData, setMetaData] = useState({
+    daysInMonth: 31,
+    firstDayIndex: 0,
+  });
+  const [loadingEmployees, setLoadingEmployees] = useState(true);
+  const [loadingReport, setLoadingReport] = useState(false);
+  const dropdownRef = useRef(null);
+
+  const year = currentDate.getFullYear();
+  const month = currentDate.getMonth();
+
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
+        setIsDropdownOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  const handleToggleSidebar = () => {
+    window.dispatchEvent(new CustomEvent("toggle-erp-sidebar"));
+  };
+
+  const fetchEmployees = async () => {
+    try {
+      setLoadingEmployees(true);
+      const res = await getHrmsEmployees();
+      if (res.success && res.data && res.data.length > 0) {
+        setEmployees(res.data);
+        setSelectedEmp(res.data[0]);
+      }
+    } catch (error) {
+      console.error(error);
+    } finally {
+      setLoadingEmployees(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchEmployees();
+  }, []);
+
+  const fetchMonthlyReport = useCallback(async () => {
+    if (!selectedEmp?._id) return;
+    try {
+      setLoadingReport(true);
+      const res = await getHrmsMonthlyReport(
+        selectedEmp._id,
+        MONTHS[month],
+        year,
+      );
+      if (res.success && res.data) {
+        setCalendarData(res.data.calendar || {});
+        setSummaryData(
+          res.data.summary || {
+            workingDays: 0,
+            weekends: 0,
+            present: 0,
+            absent: 0,
+            halfDay: 0,
+            leaves: 0,
+          },
+        );
+        setSalaryData(
+          res.data.salary || {
+            base: 0,
+            perDayRate: 0,
+            payableDays: 0,
+            totalEarnedSalary: 0,
+            deduction: 0,
+          },
+        );
+        setMetaData(
+          res.data.meta || {
+            daysInMonth: new Date(year, month + 1, 0).getDate(),
+            firstDayIndex: new Date(year, month, 1).getDay(),
+          },
+        );
+      }
+    } catch (error) {
+      console.error(error);
+    } finally {
+      setLoadingReport(false);
+    }
+  }, [selectedEmp, month, year]);
+
+  useEffect(() => {
+    fetchMonthlyReport();
+  }, [fetchMonthlyReport]);
+
+  const filteredEmployees = employees.filter(
+    (emp) =>
+      emp.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      emp.id?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      emp.department?.toLowerCase().includes(searchTerm.toLowerCase()),
+  );
+
+  const handlePrevMonth = () => {
+    setCurrentDate(new Date(year, month - 1, 1));
+  };
+
+  const handleNextMonth = () => {
+    setCurrentDate(new Date(year, month + 1, 1));
+  };
+
+  const handleMonthChange = (e) => {
+    setCurrentDate(new Date(year, parseInt(e.target.value, 10), 1));
+  };
+
+  const handleYearChange = (e) => {
+    setCurrentDate(new Date(parseInt(e.target.value, 10), month, 1));
+  };
+
+  const getStatusBadge = (status) => {
+    switch (status) {
+      case "Present":
+        return "bg-emerald-50 text-emerald-700 border-emerald-200";
+      case "Absent":
+        return "bg-rose-50 text-rose-700 border-rose-200";
+      case "Leave":
+        return "bg-amber-50 text-amber-700 border-amber-200";
+      case "Half Day":
+        return "bg-indigo-50 text-indigo-700 border-indigo-200";
+      case "Weekend":
+        return "bg-slate-100 text-slate-500 border-slate-200";
+      case "Upcoming":
+        return "bg-slate-50 text-slate-400 border-slate-200";
+      default:
+        return "bg-slate-50 text-slate-600 border-slate-200";
+    }
+  };
+
+  return (
+    <div className="flex min-h-screen bg-slate-50">
+      <Sidebar />
+
+      <main className="flex-1 flex flex-col min-w-0 overflow-y-auto">
+        <div className="lg:hidden p-4 bg-white border-b border-slate-200 flex items-center justify-between sticky top-0 z-30">
+          <button
+            onClick={handleToggleSidebar}
+            className="p-2 rounded-xl text-slate-600 hover:bg-slate-100 cursor-pointer"
+          >
+            <Menu className="h-5 w-5" />
+          </button>
+          <span className="text-sm font-bold text-slate-800">HRMS Portal</span>
+          <div className="w-5" />
+        </div>
+
+        <div className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-7xl mx-auto w-full">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
+            <div>
+              <h1 className="text-xl sm:text-2xl font-bold text-slate-800 tracking-tight">
+                HRMS Attendance & Payroll Dashboard
+              </h1>
+              <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+                Monthly employee attendance tracking, punch logs, and automated
+                payroll calculation
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="relative" ref={dropdownRef}>
+                <button
+                  type="button"
+                  onClick={() => setIsDropdownOpen(!isDropdownOpen)}
+                  disabled={loadingEmployees || employees.length === 0}
+                  className="flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-800 transition-all cursor-pointer shadow-2xs disabled:opacity-60"
+                >
+                  {loadingEmployees ? (
+                    <Loader2 className="h-4 w-4 animate-spin text-slate-500" />
+                  ) : (
+                    <>
+                      <div className="h-6 w-6 rounded-lg bg-sky-500 text-white font-bold text-[10px] flex items-center justify-center shrink-0">
+                        {selectedEmp?.avatar || "EM"}
+                      </div>
+                      <div className="text-left">
+                        <p className="leading-tight">
+                          {selectedEmp?.name || "Select Employee"}
+                        </p>
+                        <span className="text-[10px] text-slate-400 font-mono">
+                          {selectedEmp?.id || ""}
+                        </span>
+                      </div>
+                      <ChevronDown
+                        className={`h-4 w-4 text-slate-400 transition-transform ${
+                          isDropdownOpen ? "rotate-180" : ""
+                        }`}
+                      />
+                    </>
+                  )}
+                </button>
+
+                {isDropdownOpen && (
+                  <div className="absolute right-0 mt-2 w-72 bg-white rounded-2xl border border-slate-200 shadow-xl z-50 p-2 space-y-2">
+                    <div className="relative p-1">
+                      <Search className="h-3.5 w-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                      <input
+                        type="text"
+                        placeholder="Search employee by name, ID..."
+                        value={searchTerm}
+                        onChange={(e) => setSearchTerm(e.target.value)}
+                        className="w-full bg-slate-50 text-xs text-slate-800 pl-8 pr-3 py-1.5 rounded-lg border border-slate-200 focus:outline-hidden focus:ring-1 focus:ring-sky-500 placeholder:text-slate-400"
+                        autoFocus
+                      />
+                    </div>
+                    <div className="max-h-56 overflow-y-auto space-y-1 pr-1">
+                      {filteredEmployees.map((emp) => {
+                        const isSelected = selectedEmp?._id === emp._id;
+                        return (
+                          <button
+                            key={emp._id}
+                            onClick={() => {
+                              setSelectedEmp(emp);
+                              setIsDropdownOpen(false);
+                            }}
+                            className={`w-full text-left p-2 rounded-xl flex items-center gap-2.5 transition-colors cursor-pointer ${
+                              isSelected
+                                ? "bg-sky-50 text-sky-900 border border-sky-100"
+                                : "hover:bg-slate-50 text-slate-700"
+                            }`}
+                          >
+                            <div
+                              className={`h-7 w-7 rounded-lg flex items-center justify-center text-[10px] font-bold shrink-0 ${
+                                isSelected
+                                  ? "bg-sky-500 text-white"
+                                  : "bg-slate-100 text-slate-600"
+                              }`}
+                            >
+                              {emp.avatar}
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center justify-between">
+                                <p className="text-xs font-bold truncate">
+                                  {emp.name}
+                                </p>
+                                <span className="text-[10px] text-slate-400 font-mono">
+                                  {emp.id}
+                                </span>
+                              </div>
+                              <p className="text-[10px] text-slate-500 truncate">
+                                {emp.role}
+                              </p>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex items-center gap-1.5 bg-slate-100/80 p-1.5 rounded-xl border border-slate-200">
+                <button
+                  onClick={handlePrevMonth}
+                  className="p-1.5 rounded-lg hover:bg-white text-slate-600 hover:text-slate-900 transition-colors cursor-pointer"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <select
+                  value={month}
+                  onChange={handleMonthChange}
+                  className="bg-transparent text-xs font-semibold text-slate-700 focus:outline-hidden cursor-pointer px-1"
+                >
+                  {MONTHS.map((m, idx) => (
+                    <option key={m} value={idx}>
+                      {m}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={year}
+                  onChange={handleYearChange}
+                  className="bg-transparent text-xs font-semibold text-slate-700 focus:outline-hidden cursor-pointer px-1"
+                >
+                  {[2024, 2025, 2026, 2027].map((y) => (
+                    <option key={y} value={y}>
+                      {y}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  onClick={handleNextMonth}
+                  className="p-1.5 rounded-lg hover:bg-white text-slate-600 hover:text-slate-900 transition-colors cursor-pointer"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="bg-emerald-600 rounded-2xl p-5 text-white shadow-md shadow-emerald-600/15 flex flex-col justify-between">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium uppercase tracking-wider text-emerald-100">
+                  Total Earned Salary
+                </span>
+                <div className="p-2 rounded-xl bg-white/10 text-white">
+                  <IndianRupee className="h-5 w-5" />
+                </div>
+              </div>
+              <div className="mt-4">
+                <p className="text-2xl sm:text-3xl font-extrabold tracking-tight">
+                  ₹{salaryData.totalEarnedSalary.toLocaleString("en-IN")}
+                </p>
+                <p className="text-[11px] text-emerald-100 mt-1 flex items-center gap-1">
+                  <span>Payable Days: {salaryData.payableDays}</span>
+                  <span>&bull;</span>
+                  <span>Base: ₹{salaryData.base.toLocaleString("en-IN")}</span>
+                </p>
+              </div>
+            </div>
+
+            <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col justify-between">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
+                  Daily Wage Rate
+                </span>
+                <div className="p-2 rounded-xl bg-sky-50 text-sky-600">
+                  <Wallet className="h-4 w-4" />
+                </div>
+              </div>
+              <div className="mt-3">
+                <p className="text-2xl font-bold text-slate-800">
+                  ₹{salaryData.perDayRate.toLocaleString("en-IN")}
+                </p>
+                <p className="text-[11px] text-slate-400 mt-1">
+                  Calculated across {metaData.daysInMonth} calendar days
+                </p>
+              </div>
+            </div>
+
+            <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col justify-between">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
+                  Attendance Summary
+                </span>
+                <div className="p-2 rounded-xl bg-emerald-50 text-emerald-600">
+                  <CheckCircle2 className="h-4 w-4" />
+                </div>
+              </div>
+              <div className="mt-3">
+                <p className="text-2xl font-bold text-emerald-600">
+                  {summaryData.present} Days Present
+                </p>
+                <p className="text-[11px] text-slate-400 mt-1">
+                  Half Days: {summaryData.halfDay} &bull; Weekends:{" "}
+                  {summaryData.weekends}
+                </p>
+              </div>
+            </div>
+
+            <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col justify-between">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
+                  Salary Deductions
+                </span>
+                <div className="p-2 rounded-xl bg-rose-50 text-rose-600">
+                  <XCircle className="h-4 w-4" />
+                </div>
+              </div>
+              <div className="mt-3">
+                <p className="text-2xl font-bold text-rose-600">
+                  -₹{salaryData.deduction.toLocaleString("en-IN")}
+                </p>
+                <p className="text-[11px] text-slate-400 mt-1">
+                  {summaryData.absent} Absent Days &bull; {summaryData.leaves}{" "}
+                  Leaves
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 space-y-4 relative min-h-[460px]">
+            {loadingReport && (
+              <div className="absolute inset-0 bg-white/70 backdrop-blur-2xs flex items-center justify-center z-20 rounded-2xl">
+                <div className="flex flex-col items-center gap-2">
+                  <Loader2 className="h-6 w-6 animate-spin text-sky-500" />
+                  <span className="text-xs font-semibold text-slate-500">
+                    Loading attendance records...
+                  </span>
+                </div>
+              </div>
+            )}
+
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-slate-100 gap-3">
+              <div className="flex items-center gap-3">
+                <div className="h-10 w-10 rounded-xl bg-sky-500 text-white font-bold text-sm flex items-center justify-center shadow-xs">
+                  {selectedEmp?.avatar || "EM"}
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-slate-800 leading-none">
+                    {selectedEmp?.name || "No Employee Selected"}
+                  </h3>
+                  <span className="text-xs text-slate-500">
+                    {selectedEmp?.role || "-"} &bull;{" "}
+                    {selectedEmp?.department || "-"} &bull; Base Salary: ₹
+                    {(
+                      selectedEmp?.baseSalary ||
+                      salaryData.base ||
+                      0
+                    ).toLocaleString("en-IN")}
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">
+                  P: Present
+                </span>
+                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-200">
+                  A: Absent
+                </span>
+                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200">
+                  L: Leave
+                </span>
+                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200">
+                  HD: Half Day
+                </span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-7 gap-2 text-center">
+              {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map(
+                (dayName, idx) => (
+                  <div
+                    key={dayName}
+                    className={`text-[11px] font-bold py-1.5 rounded-lg ${
+                      idx === 0
+                        ? "text-rose-500 bg-rose-50/50"
+                        : "text-slate-500 bg-slate-50"
+                    }`}
+                  >
+                    {dayName}
+                  </div>
+                ),
+              )}
+            </div>
+
+            <div className="grid grid-cols-7 gap-2">
+              {Array.from({ length: metaData.firstDayIndex }).map((_, idx) => (
+                <div
+                  key={`empty-${idx}`}
+                  className="min-h-[96px] rounded-xl bg-slate-50/40 border border-dashed border-slate-200/60"
+                />
+              ))}
+
+              {Array.from({ length: metaData.daysInMonth }).map((_, idx) => {
+                const dayNum = idx + 1;
+                const record = calendarData[dayNum] || {
+                  status: "Upcoming",
+                  hours: "-",
+                  inTime: "-",
+                  outTime: "-",
+                };
+                const isSunday = (metaData.firstDayIndex + idx) % 7 === 0;
+
+                return (
+                  <div
+                    key={`day-${dayNum}`}
+                    className={`min-h-[96px] p-2 rounded-xl border flex flex-col justify-between transition-all ${
+                      isSunday
+                        ? "bg-slate-50/70 border-slate-200"
+                        : "bg-white border-slate-200/80 hover:border-sky-300 hover:shadow-xs"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span
+                        className={`text-xs font-bold ${
+                          isSunday ? "text-slate-400" : "text-slate-700"
+                        }`}
+                      >
+                        {dayNum}
+                      </span>
+                      <span
+                        className={`text-[9px] font-bold px-1.5 py-0.5 rounded-md border ${getStatusBadge(
+                          record.status,
+                        )}`}
+                      >
+                        {record.status === "Half Day" ? "HD" : record.status}
+                      </span>
+                    </div>
+
+                    <div className="my-1 space-y-1">
+                      <div className="flex items-center gap-1 text-[10px] text-emerald-700 font-medium">
+                        <LogIn className="h-3 w-3 shrink-0 text-emerald-600" />
+                        <span className="truncate">
+                          In:{" "}
+                          {record.inTime && record.inTime !== "-"
+                            ? record.inTime
+                            : "--:--"}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1 text-[10px] text-rose-700 font-medium">
+                        <LogOut className="h-3 w-3 shrink-0 text-rose-600" />
+                        <span className="truncate">
+                          Out:{" "}
+                          {record.outTime && record.outTime !== "-"
+                            ? record.outTime
+                            : "--:--"}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="pt-1 border-t border-slate-100 flex items-center justify-between text-[9px] text-slate-500 font-mono">
+                      <span className="flex items-center gap-1">
+                        <Clock className="h-2.5 w-2.5 text-slate-400" />
+                        {record.hours && record.hours !== "-"
+                          ? record.hours
+                          : "0h"}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="pt-3 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-2">
+              <div className="flex items-center gap-4">
+                <span>
+                  Working Days:{" "}
+                  <strong className="text-slate-700">
+                    {summaryData.workingDays}
+                  </strong>
+                </span>
+                <span>
+                  Weekends:{" "}
+                  <strong className="text-slate-700">
+                    {summaryData.weekends}
+                  </strong>
+                </span>
+                <span>
+                  Total Days:{" "}
+                  <strong className="text-slate-700">
+                    {metaData.daysInMonth}
+                  </strong>
+                </span>
+              </div>
+              <div className="font-semibold text-slate-700">
+                {MONTHS[month]} {year} &bull; {selectedEmp?.name || "-"} (
+                {selectedEmp?.id || "-"})
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  );
+};
+
+export default Hrms;

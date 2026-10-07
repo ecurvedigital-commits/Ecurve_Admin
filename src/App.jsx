@@ -23,6 +23,7 @@ import TlAssignTasks from "./pages/tl/TlAssignTasks.jsx";
 import TlSubmissions from "./pages/tl/TlSubmissions.jsx";
 
 import DailyTasks from "./pages/DailyTasks.jsx";
+import Hrms from "./pages/Hrms/Hrms.jsx";
 
 const getToken = () => {
   return localStorage.getItem("admin_token") || localStorage.getItem("token");
@@ -108,6 +109,14 @@ function App() {
           }
         />
         <Route
+          path="/admin/hrms"
+          element={
+            <ProtectedRoute allowedRoles={["admin"]}>
+              <Hrms />
+            </ProtectedRoute>
+          }
+        />
+        <Route
           path="/admin/attendance"
           element={
             <ProtectedRoute allowedRoles={["admin"]}>
@@ -169,6 +178,14 @@ function App() {
           element={
             <ProtectedRoute allowedRoles={["hr", "admin"]}>
               <HrDashboard />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/hr/hrms"
+          element={
+            <ProtectedRoute allowedRoles={["hr", "admin"]}>
+              <Hrms />
             </ProtectedRoute>
           }
         />

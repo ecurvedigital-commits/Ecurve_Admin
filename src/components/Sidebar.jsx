@@ -11,11 +11,11 @@ import {
   FolderGit2,
   CalendarOff,
   User,
-  BellRing,
   FileText,
   Users2,
   ClipboardCheck,
   UserCheck,
+  CalendarRange,
   X,
   FolderPlus as ProjectClientIcon,
 } from "lucide-react";
@@ -54,6 +54,7 @@ const Sidebar = ({ role: propRole }) => {
 
   const adminNavItems = [
     { label: "Admin Overview", icon: LayoutDashboard, path: "/admin" },
+    { label: "HRMS", icon: CalendarRange, path: "/admin/hrms" },
     {
       label: "Live Attendance Logs",
       icon: CalendarCheck,
@@ -73,10 +74,10 @@ const Sidebar = ({ role: propRole }) => {
 
   const hrNavItems = [
     { label: "HR Dashboard", icon: LayoutDashboard, path: "/hr" },
+    { label: "HRMS", icon: CalendarRange, path: "/hr/hrms" },
     { label: "Attendance Logs", icon: CalendarCheck, path: "/hr/attendance" },
     { label: "My Profile", icon: User, path: "/hr/profile" },
     { label: "Leave Approvals", icon: CalendarOff, path: "/hr/leaves" },
-    { label: "Send Alerts", icon: BellRing, path: "/hr/alerts" },
     { label: "Create SOP", icon: FileText, path: "/hr/sop" },
     { label: "Daily Tasks", icon: ListTodo, path: "/hr/daily-tasks" },
   ];
