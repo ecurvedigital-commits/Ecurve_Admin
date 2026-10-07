@@ -52,7 +52,7 @@ const Login = () => {
           if (data.user?.role === "admin") {
             navigate("/admin");
           } else if (data.user?.role === "hr") {
-            navigate("/hr");
+            navigate("/hr/punch-in");
           } else if (data.user?.role === "trainer") {
             navigate("/tl");
           } else {

@@ -10,6 +10,8 @@ import AddProjectClient from "./pages/admin/AddProjectClient.jsx";
 import ActiveClients from "./pages/admin/ActiveClients.jsx";
 
 import HrDashboard from "./pages/hr/HrDashboard.jsx";
+import HrPunchIn from "./pages/hr/HrPunchIn.jsx";
+import HrDailyActiveClientReport from "./pages/hr/HrDailyActiveClientReport.jsx";
 import HrProfile from "./pages/hr/HrProfile.jsx";
 import HrLeaves from "./pages/hr/HrLeaves.jsx";
 import HrSop from "./pages/hr/HrSop.jsx";
@@ -178,6 +180,22 @@ function App() {
           element={
             <ProtectedRoute allowedRoles={["hr", "admin"]}>
               <HrDashboard />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/hr/punch-in"
+          element={
+            <ProtectedRoute allowedRoles={["hr", "admin"]}>
+              <HrPunchIn />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/hr/active-client-report"
+          element={
+            <ProtectedRoute allowedRoles={["hr", "admin"]}>
+              <HrDailyActiveClientReport />
             </ProtectedRoute>
           }
         />

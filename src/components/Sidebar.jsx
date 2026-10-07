@@ -16,6 +16,7 @@ import {
   ClipboardCheck,
   UserCheck,
   CalendarRange,
+  ClipboardList,
   X,
   FolderPlus as ProjectClientIcon,
 } from "lucide-react";
@@ -75,6 +76,11 @@ const Sidebar = ({ role: propRole }) => {
   const hrNavItems = [
     { label: "HR Dashboard", icon: LayoutDashboard, path: "/hr" },
     { label: "HRMS", icon: CalendarRange, path: "/hr/hrms" },
+    {
+      label: "Active Client Report",
+      icon: ClipboardList,
+      path: "/hr/active-client-report",
+    },
     { label: "Attendance Logs", icon: CalendarCheck, path: "/hr/attendance" },
     { label: "My Profile", icon: User, path: "/hr/profile" },
     { label: "Leave Approvals", icon: CalendarOff, path: "/hr/leaves" },

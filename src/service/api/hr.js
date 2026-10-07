@@ -22,3 +22,39 @@ export const createHr = async (data) => {
 
   return response.data;
 };
+
+export const hrPunchIn = async (imageFile) => {
+  const formData = new FormData();
+  formData.append("image", imageFile);
+
+  const response = await api.post("/hr/punch-in", formData, {
+    headers: {
+      "Content-Type": "multipart/form-data",
+    },
+  });
+
+  return response.data;
+};
+
+export const hrPunchOut = async (imageFile) => {
+  const formData = new FormData();
+  formData.append("image", imageFile);
+
+  const response = await api.post("/hr/punch-out", formData, {
+    headers: {
+      "Content-Type": "multipart/form-data",
+    },
+  });
+
+  return response.data;
+};
+
+export const getHrTodayAttendance = async () => {
+  const response = await api.get("/hr/today-attendance");
+  return response.data;
+};
+
+export const getHrActiveClientsReport = async () => {
+  const response = await api.get("/hr/active-clients-report");
+  return response.data;
+};
