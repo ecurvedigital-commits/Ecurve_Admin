@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Camera,
@@ -19,6 +19,13 @@ const HrPunchIn = () => {
   const [checkingStatus, setCheckingStatus] = useState(true);
   const [errorMsg, setErrorMsg] = useState("");
 
+  const stopCamera = useCallback(() => {
+    if (stream) {
+      stream.getTracks().forEach((track) => track.stop());
+      setStream(null);
+    }
+  }, [stream]);
+
   const startCamera = async () => {
     try {
       setErrorMsg("");
@@ -34,25 +41,31 @@ const HrPunchIn = () => {
       if (videoRef.current) {
         videoRef.current.srcObject = mediaStream;
       }
-    } catch (err) {
+    } catch {
       setErrorMsg(
         "Camera access denied or camera not found. Please allow camera permissions.",
       );
     }
   };
 
-  const stopCamera = () => {
-    if (stream) {
-      stream.getTracks().forEach((track) => track.stop());
-      setStream(null);
-    }
-  };
+  useEffect(() => {
+    window.history.pushState(null, "", window.location.href);
+
+    const handlePopState = () => {
+      window.history.pushState(null, "", window.location.href);
+    };
+
+    window.addEventListener("popstate", handlePopState);
+    return () => {
+      window.removeEventListener("popstate", handlePopState);
+    };
+  }, []);
 
   useEffect(() => {
     const checkAttendance = async () => {
       try {
         const res = await getHrTodayAttendance();
-        if (res?.success && res?.data?.status) {
+        if (res?.success && res?.dashboard === "success") {
           navigate("/hr", { replace: true });
           return;
         }
@@ -73,7 +86,7 @@ const HrPunchIn = () => {
     return () => {
       stopCamera();
     };
-  }, [checkingStatus, photo]);
+  }, [checkingStatus, photo, stopCamera]);
 
   const capturePhoto = () => {
     if (!videoRef.current || !canvasRef.current) return;
@@ -107,11 +120,13 @@ const HrPunchIn = () => {
       const file = new File([blob], "hr-punchin.jpg", { type: "image/jpeg" });
       const res = await hrPunchIn(file);
 
-      if (res?.success) {
+      if (res?.success && res?.dashboard === "success") {
         stopCamera();
         navigate("/hr", { replace: true });
       } else {
-        setErrorMsg(res?.message || "Punch-in failed. Please try again.");
+        setErrorMsg(
+          res?.message || "Punch-in failed. Access denied to dashboard.",
+        );
       }
     } catch (err) {
       setErrorMsg(
