@@ -39,11 +39,12 @@ const getUser = () => {
   }
 };
 
+// Roles redirect logic (basename="/admin" ke hisab se relative paths)
 const getRolePath = (role = "") => {
   const r = role.toLowerCase();
   if (r === "hr") return "/hr";
   if (r === "trainer" || r === "tl") return "/tl";
-  return "/admin";
+  return "/dashboard"; // Admin ka main dashboard
 };
 
 const ProtectedRoute = ({ children, allowedRoles }) => {
@@ -89,7 +90,8 @@ const DefaultRedirect = () => {
 
 function App() {
   return (
-    <BrowserRouter>
+    // basename="/admin" lagane se react-router www.ecurve.com/admin ke aage ke paths read karega
+    <BrowserRouter basename="/admin">
       <Routes>
         <Route path="/" element={<DefaultRedirect />} />
 
@@ -102,8 +104,9 @@ function App() {
           }
         />
 
+        {/* Admin Dashboard: www.ecurve.com/admin ya www.ecurve.com/admin/dashboard par open hoga */}
         <Route
-          path="/admin"
+          path="/dashboard"
           element={
             <ProtectedRoute allowedRoles={["admin"]}>
               <AdminDashboard />
@@ -111,7 +114,7 @@ function App() {
           }
         />
         <Route
-          path="/admin/hrms"
+          path="/hrms"
           element={
             <ProtectedRoute allowedRoles={["admin"]}>
               <Hrms />
@@ -119,7 +122,7 @@ function App() {
           }
         />
         <Route
-          path="/admin/attendance"
+          path="/attendance"
           element={
             <ProtectedRoute allowedRoles={["admin"]}>
               <AttendanceMonitoring />
@@ -127,7 +130,7 @@ function App() {
           }
         />
         <Route
-          path="/admin/create-profile"
+          path="/create-profile"
           element={
             <ProtectedRoute allowedRoles={["admin"]}>
               <CreateProfile />
@@ -135,7 +138,7 @@ function App() {
           }
         />
         <Route
-          path="/admin/salary"
+          path="/salary"
           element={
             <ProtectedRoute allowedRoles={["admin"]}>
               <SalaryManagement />
@@ -143,7 +146,7 @@ function App() {
           }
         />
         <Route
-          path="/admin/projects"
+          path="/projects"
           element={
             <ProtectedRoute allowedRoles={["admin"]}>
               <ProjectManagement />
@@ -151,7 +154,7 @@ function App() {
           }
         />
         <Route
-          path="/admin/add-project-client"
+          path="/add-project-client"
           element={
             <ProtectedRoute allowedRoles={["admin"]}>
               <AddProjectClient />
@@ -159,7 +162,7 @@ function App() {
           }
         />
         <Route
-          path="/admin/daily-tasks"
+          path="/daily-tasks"
           element={
             <ProtectedRoute allowedRoles={["admin"]}>
               <DailyTasks />
@@ -167,7 +170,7 @@ function App() {
           }
         />
         <Route
-          path="/admin/active-clients"
+          path="/active-clients"
           element={
             <ProtectedRoute allowedRoles={["admin"]}>
               <ActiveClients />
@@ -175,6 +178,7 @@ function App() {
           }
         />
 
+        {/* HR Routes: ye www.ecurve.com/admin/hr par rahenge */}
         <Route
           path="/hr"
           element={
@@ -248,6 +252,7 @@ function App() {
           }
         />
 
+        {/* TL Routes: ye www.ecurve.com/admin/tl par rahenge */}
         <Route
           path="/tl"
           element={
