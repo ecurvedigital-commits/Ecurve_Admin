@@ -8,6 +8,8 @@ import SalaryManagement from "./pages/admin/SalaryManagement";
 import ProjectManagement from "./pages/admin/ProjectManagement";
 import AddProjectClient from "./pages/admin/AddProjectClient.jsx";
 import ActiveClients from "./pages/admin/ActiveClients.jsx";
+import LeadGeneration from "./pages/admin/LeadGeneration.jsx";
+import InvoiceManagement from "./pages/admin/InvoiceManagement.jsx";
 
 import HrDashboard from "./pages/hr/HrDashboard.jsx";
 import HrPunchIn from "./pages/hr/HrPunchIn.jsx";
@@ -39,12 +41,11 @@ const getUser = () => {
   }
 };
 
-// Roles redirect logic (basename="/admin" ke hisab se relative paths)
 const getRolePath = (role = "") => {
   const r = role.toLowerCase();
   if (r === "hr") return "/hr";
   if (r === "trainer" || r === "tl") return "/tl";
-  return "/dashboard"; // Admin ka main dashboard
+  return "/dashboard";
 };
 
 const ProtectedRoute = ({ children, allowedRoles }) => {
@@ -90,7 +91,6 @@ const DefaultRedirect = () => {
 
 function App() {
   return (
-    // basename="/admin" lagane se react-router www.ecurve.com/admin ke aage ke paths read karega
     <BrowserRouter basename="/admin">
       <Routes>
         <Route path="/" element={<DefaultRedirect />} />
@@ -104,7 +104,6 @@ function App() {
           }
         />
 
-        {/* Admin Dashboard: www.ecurve.com/admin ya www.ecurve.com/admin/dashboard par open hoga */}
         <Route
           path="/dashboard"
           element={
@@ -177,8 +176,23 @@ function App() {
             </ProtectedRoute>
           }
         />
+        <Route
+          path="/lead-generation"
+          element={
+            <ProtectedRoute allowedRoles={["admin"]}>
+              <LeadGeneration />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/invoices"
+          element={
+            <ProtectedRoute allowedRoles={["admin"]}>
+              <InvoiceManagement />
+            </ProtectedRoute>
+          }
+        />
 
-        {/* HR Routes: ye www.ecurve.com/admin/hr par rahenge */}
         <Route
           path="/hr"
           element={
@@ -252,7 +266,6 @@ function App() {
           }
         />
 
-        {/* TL Routes: ye www.ecurve.com/admin/tl par rahenge */}
         <Route
           path="/tl"
           element={

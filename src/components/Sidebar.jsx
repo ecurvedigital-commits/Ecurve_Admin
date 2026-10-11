@@ -18,7 +18,9 @@ import {
   CalendarRange,
   ClipboardList,
   X,
+  UserSearch,
   FolderPlus as ProjectClientIcon,
+  FileSpreadsheet,
 } from "lucide-react";
 import logo from "../assets/logo.png";
 
@@ -54,23 +56,25 @@ const Sidebar = ({ role: propRole }) => {
   };
 
   const adminNavItems = [
-    { label: "Admin Overview", icon: LayoutDashboard, path: "/admin" },
-    { label: "HRMS", icon: CalendarRange, path: "/admin/hrms" },
+    { label: "Admin Overview", icon: LayoutDashboard, path: "/dashboard" },
+    { label: "HRMS", icon: CalendarRange, path: "/hrms" },
     {
       label: "Live Attendance Logs",
       icon: CalendarCheck,
-      path: "/admin/attendance",
+      path: "/attendance",
     },
-    { label: "Create Profile", icon: UserPlus, path: "/admin/create-profile" },
-    { label: "Salary & Attendance", icon: DollarSign, path: "/admin/salary" },
-    { label: "Upload Projects", icon: FolderPlus, path: "/admin/projects" },
+    { label: "Create Profile", icon: UserPlus, path: "/create-profile" },
+    { label: "Salary & Attendance", icon: DollarSign, path: "/salary" },
+    { label: "Upload Projects", icon: FolderPlus, path: "/projects" },
     {
       label: "Add Project & Client",
       icon: ProjectClientIcon,
-      path: "/admin/add-project-client",
+      path: "/add-project-client",
     },
-    { label: "Daily Tasks", icon: ListTodo, path: "/admin/daily-tasks" },
-    { label: "Active Clients", icon: UserCheck, path: "/admin/active-clients" },
+    { label: "Daily Tasks", icon: ListTodo, path: "/daily-tasks" },
+    { label: "Active Clients", icon: UserCheck, path: "/active-clients" },
+    { label: "Lead Generation", icon: UserSearch, path: "/lead-generation" },
+    { label: "Invoice & Bill Gen", icon: FileSpreadsheet, path: "/invoices" },
   ];
 
   const hrNavItems = [
