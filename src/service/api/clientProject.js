@@ -11,3 +11,8 @@ export const getClientProjects = async () => {
   const response = await api.get("/client-project/list");
   return response.data;
 };
+
+export const deleteClientProject = async (id) => {
+  const response = await api.delete(`/client-project/${id}`);
+  return response.data;
+};

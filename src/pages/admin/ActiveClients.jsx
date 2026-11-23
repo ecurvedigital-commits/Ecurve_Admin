@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Sidebar from "../../components/Sidebar";
 import Topbar from "../../components/Topbar";
 import ConfirmModal from "../../components/ConfirmModal";
@@ -11,9 +11,11 @@ import {
   X,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
   Calendar,
   AlertCircle,
   ClipboardList,
+  MoreVertical,
 } from "lucide-react";
 import { getAdminUsers } from "../../service/api/users";
 import {
@@ -21,7 +23,10 @@ import {
   assignActiveClientProject,
   deleteActiveClientProject,
 } from "../../service/api/activeClient";
-import { getClientProjects } from "../../service/api/clientProject";
+import {
+  getClientProjects,
+  deleteClientProject,
+} from "../../service/api/clientProject";
 import { getAdminTrainers } from "../../service/api/trainer";
 
 const formatDisplayDate = (value) => {
@@ -43,6 +48,7 @@ const ActiveClients = () => {
   const [trainers, setTrainers] = useState([]);
   const [projectList, setProjectList] = useState([]);
   const [selectedProjectId, setSelectedProjectId] = useState("");
+  const [isProjectDropdownOpen, setIsProjectDropdownOpen] = useState(false);
   const [description, setDescription] = useState("");
   const [loading, setLoading] = useState(false);
   const [fetching, setFetching] = useState(false);
@@ -51,6 +57,10 @@ const ActiveClients = () => {
   const [projectToDelete, setProjectToDelete] = useState(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
   const [deleteError, setDeleteError] = useState("");
+  const [clientProjectToDelete, setClientProjectToDelete] = useState(null);
+  const [clientProjectDeleteLoading, setClientProjectDeleteLoading] =
+    useState(false);
+  const [clientProjectDeleteError, setClientProjectDeleteError] = useState("");
   const [taskForm, setTaskForm] = useState({
     title: "",
     description: "",
@@ -63,7 +73,12 @@ const ActiveClients = () => {
 
   const [filterDate, setFilterDate] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
+  const projectDropdownRef = useRef(null);
   const itemsPerPage = 4;
+
+  const selectedProject = projectList.find(
+    (project) => project._id === selectedProjectId,
+  );
 
   const fetchInitialData = async () => {
     setFetching(true);
@@ -103,6 +118,20 @@ const ActiveClients = () => {
   }, []);
 
   useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (
+        projectDropdownRef.current &&
+        !projectDropdownRef.current.contains(event.target)
+      ) {
+        setIsProjectDropdownOpen(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  useEffect(() => {
     let active = true;
 
     getAdminTrainers()
@@ -127,13 +156,12 @@ const ActiveClients = () => {
     };
   }, []);
 
-  const handleProjectSelect = (e) => {
-    setSelectedProjectId(e.target.value);
-  };
-
   const handleAssignProject = async (e) => {
     e.preventDefault();
-    if (!selectedProjectId) return;
+    if (!selectedProjectId) {
+      setTaskError("Please select a client project.");
+      return;
+    }
 
     setTaskError("");
     setLoading(true);
@@ -193,17 +221,59 @@ const ActiveClients = () => {
     setDeleteError("");
     setDeleteLoading(true);
     try {
-      await deleteActiveClientProject(projectToDelete._id);
+      const response = await deleteActiveClientProject(projectToDelete._id);
+      if (response?.success === false) {
+        setDeleteError(response.message || "Unable to delete this project.");
+        return;
+      }
+
       setClients((prev) =>
         prev.filter((client) => client._id !== projectToDelete._id),
       );
       setProjectToDelete(null);
+      setSuccessMsg(response?.message || "Project deleted successfully.");
+      setTimeout(() => setSuccessMsg(""), 4000);
     } catch (err) {
       setDeleteError(
         err.response?.data?.message || "Unable to delete this project.",
       );
     } finally {
       setDeleteLoading(false);
+    }
+  };
+
+  const handleDeleteClientProject = async () => {
+    if (!clientProjectToDelete?._id || clientProjectDeleteLoading) return;
+
+    setClientProjectDeleteError("");
+    setClientProjectDeleteLoading(true);
+    try {
+      const response = await deleteClientProject(clientProjectToDelete._id);
+      if (response?.success === false) {
+        setClientProjectDeleteError(
+          response.message || "Unable to delete this client project.",
+        );
+        return;
+      }
+
+      setProjectList((previous) =>
+        previous.filter((project) => project._id !== clientProjectToDelete._id),
+      );
+      if (selectedProjectId === clientProjectToDelete._id) {
+        setSelectedProjectId("");
+      }
+      setClientProjectToDelete(null);
+      setSuccessMsg(
+        response?.message || "Client project deleted successfully.",
+      );
+      setTimeout(() => setSuccessMsg(""), 4000);
+    } catch (err) {
+      setClientProjectDeleteError(
+        err.response?.data?.message ||
+          "Unable to delete this client project.",
+      );
+    } finally {
+      setClientProjectDeleteLoading(false);
     }
   };
 
@@ -301,19 +371,82 @@ const ActiveClients = () => {
                 <label className="block text-xs font-bold text-slate-700 mb-1.5">
                   Select Project
                 </label>
-                <select
-                  value={selectedProjectId}
-                  onChange={handleProjectSelect}
-                  required
-                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-700 outline-none focus:bg-white focus:border-sky-500 cursor-pointer"
-                >
-                  <option value="">Select a client project</option>
-                  {projectList.map((item) => (
-                    <option key={item._id} value={item._id}>
-                      {item.clientName} - {item.projectName}
-                    </option>
-                  ))}
-                </select>
+                <div ref={projectDropdownRef} className="relative">
+                  <button
+                    type="button"
+                    aria-haspopup="listbox"
+                    aria-expanded={isProjectDropdownOpen}
+                    onClick={() =>
+                      setIsProjectDropdownOpen((isOpen) => !isOpen)
+                    }
+                    className="flex w-full cursor-pointer items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-left text-xs font-medium text-slate-700 outline-none transition focus:border-sky-500 focus:bg-white"
+                  >
+                    <span
+                      className={
+                        selectedProject ? "text-slate-700" : "text-slate-400"
+                      }
+                    >
+                      {selectedProject
+                        ? `${selectedProject.clientName} - ${selectedProject.projectName}`
+                        : "Select a client project"}
+                    </span>
+                    <ChevronDown
+                      className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${
+                        isProjectDropdownOpen ? "rotate-180" : ""
+                      }`}
+                    />
+                  </button>
+
+                  {isProjectDropdownOpen && (
+                    <div
+                      role="group"
+                      aria-label="Client project options"
+                      className="absolute z-30 mt-2 max-h-72 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl"
+                    >
+                      {projectList.length === 0 ? (
+                        <p className="px-3 py-4 text-center text-xs text-slate-400">
+                          No client projects available.
+                        </p>
+                      ) : (
+                        projectList.map((item) => (
+                          <div
+                            key={item._id}
+                            className={`flex items-center gap-2 rounded-lg px-2 py-1 ${
+                              selectedProjectId === item._id
+                                ? "bg-sky-50"
+                                : "hover:bg-slate-50"
+                            }`}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedProjectId(item._id);
+                                setTaskError("");
+                                setIsProjectDropdownOpen(false);
+                              }}
+                              className="min-w-0 flex-1 cursor-pointer truncate px-1 py-2 text-left text-xs font-medium text-slate-700"
+                            >
+                              {item.clientName} - {item.projectName}
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={`Delete ${item.projectName}`}
+                              onClick={() => {
+                                setClientProjectDeleteError("");
+                                setClientProjectToDelete(item);
+                                setIsProjectDropdownOpen(false);
+                              }}
+                              className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1.5 text-[10px] font-bold text-rose-600 transition-colors hover:bg-rose-100"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                              Delete
+                            </button>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
 
               <div>
@@ -515,18 +648,28 @@ const ActiveClients = () => {
                             <Building2 className="h-3 w-3" />
                             {client.clientName}
                           </span>
-                          <button
-                            type="button"
-                            aria-label={`Delete ${client.projectName}`}
-                            title="Delete project"
-                            onClick={() => {
-                              setDeleteError("");
-                              setProjectToDelete(client);
-                            }}
-                            className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-400 transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
+                          <details className="relative">
+                            <summary
+                              aria-label={`Project actions for ${client.projectName}`}
+                              title="Project actions"
+                              className="flex h-9 w-9 cursor-pointer list-none items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 transition-colors hover:border-slate-300 hover:bg-slate-50"
+                            >
+                              <MoreVertical className="h-4 w-4" />
+                            </summary>
+                            <div className="absolute right-0 top-full z-20 mt-2 min-w-40 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setDeleteError("");
+                                  setProjectToDelete(client);
+                                }}
+                                className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-semibold text-rose-600 transition-colors hover:bg-rose-50"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                                Delete project
+                              </button>
+                            </div>
+                          </details>
                         </div>
 
                         <h4 className="text-lg font-extrabold tracking-tight text-slate-900">
@@ -768,6 +911,21 @@ const ActiveClients = () => {
         onCancel={() => {
           setProjectToDelete(null);
           setDeleteError("");
+        }}
+      />
+      <ConfirmModal
+        isOpen={Boolean(clientProjectToDelete)}
+        title="Delete client project?"
+        message={`Are you sure you want to delete ${
+          clientProjectToDelete?.clientName || "this client"
+        } - ${clientProjectToDelete?.projectName || "this project"}?`}
+        confirmText="Yes, delete"
+        isLoading={clientProjectDeleteLoading}
+        error={clientProjectDeleteError}
+        onConfirm={handleDeleteClientProject}
+        onCancel={() => {
+          setClientProjectToDelete(null);
+          setClientProjectDeleteError("");
         }}
       />
     </div>
