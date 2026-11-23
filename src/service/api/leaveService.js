@@ -14,3 +14,16 @@ export const updateLeaveStatus = async (leaveId, status, remarks = "") => {
   });
   return response.data;
 };
+
+export const getLeaveEmployees = async () => {
+  const response = await api.get("/leaves/employees");
+  return response.data;
+};
+
+export const getEmployeeLeaveSummary = async (employeeId, month = "") => {
+  const params = { employeeId };
+  if (month) params.month = month;
+
+  const response = await api.get("/leaves/employee-summary", { params });
+  return response.data;
+};

@@ -21,6 +21,7 @@ import {
   UserSearch,
   FolderPlus as ProjectClientIcon,
   FileSpreadsheet,
+  Video,
 } from "lucide-react";
 import logo from "../assets/logo.png";
 
@@ -64,6 +65,11 @@ const Sidebar = ({ role: propRole }) => {
       path: "/attendance",
     },
     { label: "Create Profile", icon: UserPlus, path: "/create-profile" },
+    {
+      label: "Content Creators",
+      icon: Video,
+      path: "/content-creators",
+    },
     { label: "Salary & Attendance", icon: DollarSign, path: "/salary" },
     { label: "Upload Projects", icon: FolderPlus, path: "/projects" },
     {
@@ -73,6 +79,16 @@ const Sidebar = ({ role: propRole }) => {
     },
     { label: "Daily Tasks", icon: ListTodo, path: "/daily-tasks" },
     { label: "Active Clients", icon: UserCheck, path: "/active-clients" },
+    {
+      label: "Leave Approvals",
+      icon: CalendarOff,
+      path: "/leave-approvals",
+    },
+    {
+      label: "Employee Leave Summary",
+      icon: CalendarRange,
+      path: "/leave-summary",
+    },
     { label: "Lead Generation", icon: UserSearch, path: "/lead-generation" },
     { label: "Invoice & Bill Gen", icon: FileSpreadsheet, path: "/invoices" },
   ];
@@ -88,15 +104,32 @@ const Sidebar = ({ role: propRole }) => {
     { label: "Attendance Logs", icon: CalendarCheck, path: "/hr/attendance" },
     { label: "My Profile", icon: User, path: "/hr/profile" },
     { label: "Leave Approvals", icon: CalendarOff, path: "/hr/leaves" },
+    {
+      label: "Employee Leave Summary",
+      icon: CalendarRange,
+      path: "/leave-summary",
+    },
     { label: "Create SOP", icon: FileText, path: "/hr/sop" },
     { label: "Daily Tasks", icon: ListTodo, path: "/hr/daily-tasks" },
   ];
 
   const trainerNavItems = [
     { label: "Trainer Dashboard", icon: LayoutDashboard, path: "/tl" },
+    { label: "HRMS", icon: CalendarRange, path: "/hrms" },
+    {
+      label: "Content Creator Hub",
+      icon: Video,
+      path: "/tl/content-creators",
+    },
     { label: "Attendance Logs", icon: CalendarCheck, path: "/tl/attendance" },
     { label: "Leave Approvals", icon: CalendarOff, path: "/tl/leaves" },
+    {
+      label: "Employee Leave Summary",
+      icon: CalendarRange,
+      path: "/leave-summary",
+    },
     { label: "Assigned Projects", icon: FolderGit2, path: "/tl/projects" },
+    { label: "Assign Tasks", icon: ClipboardList, path: "/tl/assign-tasks" },
     { label: "Employee Allocation", icon: Users2, path: "/tl/allocations" },
     { label: "Daily Tasks", icon: ListTodo, path: "/tl/daily-tasks" },
     {
@@ -147,11 +180,11 @@ const Sidebar = ({ role: propRole }) => {
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-64 bg-white border-r border-slate-100 flex flex-col justify-between p-5 shrink-0 transition-transform duration-300 ease-in-out lg:static lg:translate-x-0 min-h-screen ${
+        className={`fixed inset-y-0 left-0 z-50 w-64 h-screen bg-white border-r border-slate-100 flex flex-col justify-between p-5 shrink-0 transition-transform duration-300 ease-in-out lg:sticky lg:top-0 lg:translate-x-0 ${
           isOpen ? "translate-x-0 shadow-2xl" : "-translate-x-full"
         }`}
       >
-        <div className="flex flex-col h-full overflow-hidden">
+        <div className="flex flex-col h-full min-h-0 overflow-hidden">
           <div className="flex items-center justify-between px-2 py-3 mb-4">
             <div className="flex items-center gap-3">
               <img
@@ -179,7 +212,7 @@ const Sidebar = ({ role: propRole }) => {
             </button>
           </div>
 
-          <nav className="space-y-1.5 overflow-y-auto pr-1 flex-1">
+          <nav className="space-y-1.5 overflow-y-auto pr-1 flex-1 min-h-0">
             {currentNavItems.map((item) => {
               const Icon = item.icon;
               const active = location.pathname === item.path;

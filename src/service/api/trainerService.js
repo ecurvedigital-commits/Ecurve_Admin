@@ -27,8 +27,36 @@ export const updateTaskStatus = async (taskId, status) => {
   return response.data;
 };
 
+export const assignTaskToEmployee = async (taskId, employeeId) => {
+  const response = await api.patch(
+    `/trainer/tasks/${taskId}/assign-employee`,
+    { employeeId },
+  );
+  return response.data;
+};
+
 export const getTrainerEmployees = async () => {
   const response = await api.get("/trainer/employees");
+  return response.data;
+};
+
+export const getTrainerTaskSubmissions = async () => {
+  const response = await api.get("/trainer/task-submissions");
+  return response.data;
+};
+
+export const reviewTrainerTaskSubmission = async (
+  submissionId,
+  status,
+  comment,
+) => {
+  const payload = { status };
+  if (comment?.trim()) payload.comment = comment.trim();
+
+  const response = await api.patch(
+    `/trainer/task-submissions/${submissionId}/review`,
+    payload,
+  );
   return response.data;
 };
 

@@ -10,6 +10,8 @@ import AddProjectClient from "./pages/admin/AddProjectClient.jsx";
 import ActiveClients from "./pages/admin/ActiveClients.jsx";
 import LeadGeneration from "./pages/admin/LeadGeneration.jsx";
 import InvoiceManagement from "./pages/admin/InvoiceManagement.jsx";
+import EmployeeLeaveSummary from "./pages/EmployeeLeaveSummary.jsx";
+import AdminContentCreators from "./pages/admin/AdminContentCreators.jsx";
 
 import HrDashboard from "./pages/hr/HrDashboard.jsx";
 import HrPunchIn from "./pages/hr/HrPunchIn.jsx";
@@ -25,6 +27,7 @@ import TlProjects from "./pages/tl/TlProjects.jsx";
 import TlAllocations from "./pages/tl/TlAllocations.jsx";
 import TlAssignTasks from "./pages/tl/TlAssignTasks.jsx";
 import TlSubmissions from "./pages/tl/TlSubmissions.jsx";
+import TlContentCreators from "./pages/tl/TlContentCreators.jsx";
 
 import DailyTasks from "./pages/DailyTasks.jsx";
 import Hrms from "./pages/Hrms/Hrms.jsx";
@@ -115,7 +118,7 @@ function App() {
         <Route
           path="/hrms"
           element={
-            <ProtectedRoute allowedRoles={["admin"]}>
+            <ProtectedRoute allowedRoles={["admin", "trainer", "tl"]}>
               <Hrms />
             </ProtectedRoute>
           }
@@ -133,6 +136,14 @@ function App() {
           element={
             <ProtectedRoute allowedRoles={["admin"]}>
               <CreateProfile />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/content-creators"
+          element={
+            <ProtectedRoute allowedRoles={["admin"]}>
+              <AdminContentCreators />
             </ProtectedRoute>
           }
         />
@@ -189,6 +200,22 @@ function App() {
           element={
             <ProtectedRoute allowedRoles={["admin"]}>
               <InvoiceManagement />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/leave-approvals"
+          element={
+            <ProtectedRoute allowedRoles={["admin"]}>
+              <TlLeaves />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/leave-summary"
+          element={
+            <ProtectedRoute allowedRoles={["admin", "hr", "trainer", "tl"]}>
+              <EmployeeLeaveSummary />
             </ProtectedRoute>
           }
         />
@@ -311,6 +338,14 @@ function App() {
           element={
             <ProtectedRoute allowedRoles={["trainer", "tl", "admin"]}>
               <TlAssignTasks />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/tl/content-creators"
+          element={
+            <ProtectedRoute allowedRoles={["trainer", "tl", "admin"]}>
+              <TlContentCreators />
             </ProtectedRoute>
           }
         />

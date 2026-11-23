@@ -9,13 +9,18 @@ import {
   Clock,
   IndianRupee,
   Wallet,
+  BarChart3,
   Menu,
   Loader2,
   LogIn,
   LogOut,
 } from "lucide-react";
 import Sidebar from "../../components/Sidebar";
-import { getHrmsEmployees, getHrmsMonthlyReport } from "../../service/api/hrms";
+import {
+  getHrmsEmployees,
+  getHrmsMonthlyReport,
+  getHrmsYearlyReport,
+} from "../../service/api/hrms";
 
 const MONTHS = [
   "January",
@@ -60,6 +65,10 @@ const Hrms = () => {
   });
   const [loadingEmployees, setLoadingEmployees] = useState(true);
   const [loadingReport, setLoadingReport] = useState(false);
+  const [reportMode, setReportMode] = useState("monthly");
+  const [yearlyData, setYearlyData] = useState(null);
+  const [loadingYearlyReport, setLoadingYearlyReport] = useState(false);
+  const [yearlyReportError, setYearlyReportError] = useState("");
   const dropdownRef = useRef(null);
 
   const year = currentDate.getFullYear();
@@ -146,6 +155,40 @@ const Hrms = () => {
     fetchMonthlyReport();
   }, [fetchMonthlyReport]);
 
+  useEffect(() => {
+    if (!selectedEmp?._id || reportMode !== "yearly") return undefined;
+
+    let active = true;
+    const fetchYearlyReport = async () => {
+      try {
+        const res = await getHrmsYearlyReport(selectedEmp._id, year);
+        if (!active) return;
+        if (res.success && res.data) {
+          setYearlyData(res.data);
+        } else {
+          setYearlyData(null);
+          setYearlyReportError(
+            res?.message || "Failed to load yearly report.",
+          );
+        }
+      } catch (error) {
+        if (active) {
+          setYearlyData(null);
+          setYearlyReportError(
+            error.response?.data?.message || "Failed to load yearly report.",
+          );
+        }
+      } finally {
+        if (active) setLoadingYearlyReport(false);
+      }
+    };
+
+    fetchYearlyReport();
+    return () => {
+      active = false;
+    };
+  }, [selectedEmp?._id, reportMode, year]);
+
   const filteredEmployees = employees.filter(
     (emp) =>
       emp.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -166,7 +209,31 @@ const Hrms = () => {
   };
 
   const handleYearChange = (e) => {
+    if (reportMode === "yearly") {
+      setLoadingYearlyReport(Boolean(selectedEmp?._id));
+      setYearlyData(null);
+      setYearlyReportError("");
+    }
     setCurrentDate(new Date(parseInt(e.target.value, 10), month, 1));
+  };
+
+  const handleSelectEmployee = (employee) => {
+    setSelectedEmp(employee);
+    setIsDropdownOpen(false);
+    if (reportMode === "yearly") {
+      setLoadingYearlyReport(true);
+      setYearlyData(null);
+      setYearlyReportError("");
+    }
+  };
+
+  const handleReportModeChange = (mode) => {
+    setReportMode(mode);
+    if (mode === "yearly") {
+      setLoadingYearlyReport(Boolean(selectedEmp?._id));
+      setYearlyData(null);
+      setYearlyReportError("");
+    }
   };
 
   const getStatusBadge = (status) => {
@@ -217,6 +284,23 @@ const Hrms = () => {
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
+              <div className="flex items-center rounded-xl border border-slate-200 bg-slate-100/80 p-1">
+                {["monthly", "yearly"].map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => handleReportModeChange(mode)}
+                    className={`rounded-lg px-3 py-2 text-xs font-bold capitalize transition ${
+                      reportMode === mode
+                        ? "bg-white text-sky-700 shadow-xs"
+                        : "text-slate-500 hover:text-slate-800"
+                    }`}
+                  >
+                    {mode}
+                  </button>
+                ))}
+              </div>
+
               <div className="relative" ref={dropdownRef}>
                 <button
                   type="button"
@@ -267,10 +351,7 @@ const Hrms = () => {
                         return (
                           <button
                             key={emp._id}
-                            onClick={() => {
-                              setSelectedEmp(emp);
-                              setIsDropdownOpen(false);
-                            }}
+                                          onClick={() => handleSelectEmployee(emp)}
                             className={`w-full text-left p-2 rounded-xl flex items-center gap-2.5 transition-colors cursor-pointer ${
                               isSelected
                                 ? "bg-sky-50 text-sky-900 border border-sky-100"
@@ -308,23 +389,27 @@ const Hrms = () => {
               </div>
 
               <div className="flex items-center gap-1.5 bg-slate-100/80 p-1.5 rounded-xl border border-slate-200">
-                <button
-                  onClick={handlePrevMonth}
-                  className="p-1.5 rounded-lg hover:bg-white text-slate-600 hover:text-slate-900 transition-colors cursor-pointer"
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                </button>
-                <select
-                  value={month}
-                  onChange={handleMonthChange}
-                  className="bg-transparent text-xs font-semibold text-slate-700 focus:outline-hidden cursor-pointer px-1"
-                >
-                  {MONTHS.map((m, idx) => (
-                    <option key={m} value={idx}>
-                      {m}
-                    </option>
-                  ))}
-                </select>
+                {reportMode === "monthly" && (
+                  <>
+                    <button
+                      onClick={handlePrevMonth}
+                      className="p-1.5 rounded-lg hover:bg-white text-slate-600 hover:text-slate-900 transition-colors cursor-pointer"
+                    >
+                      <ChevronLeft className="h-4 w-4" />
+                    </button>
+                    <select
+                      value={month}
+                      onChange={handleMonthChange}
+                      className="bg-transparent text-xs font-semibold text-slate-700 focus:outline-hidden cursor-pointer px-1"
+                    >
+                      {MONTHS.map((m, idx) => (
+                        <option key={m} value={idx}>
+                          {m}
+                        </option>
+                      ))}
+                    </select>
+                  </>
+                )}
                 <select
                   value={year}
                   onChange={handleYearChange}
@@ -336,16 +421,20 @@ const Hrms = () => {
                     </option>
                   ))}
                 </select>
-                <button
-                  onClick={handleNextMonth}
-                  className="p-1.5 rounded-lg hover:bg-white text-slate-600 hover:text-slate-900 transition-colors cursor-pointer"
-                >
-                  <ChevronRight className="h-4 w-4" />
-                </button>
+                {reportMode === "monthly" && (
+                  <button
+                    onClick={handleNextMonth}
+                    className="p-1.5 rounded-lg hover:bg-white text-slate-600 hover:text-slate-900 transition-colors cursor-pointer"
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </button>
+                )}
               </div>
             </div>
           </div>
 
+          {reportMode === "monthly" ? (
+            <>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="bg-emerald-600 rounded-2xl p-5 text-white shadow-md shadow-emerald-600/15 flex flex-col justify-between">
               <div className="flex items-center justify-between">
@@ -424,6 +513,17 @@ const Hrms = () => {
                   {summaryData.absent} Absent Days &bull; {summaryData.leaves}{" "}
                   Leaves
                 </p>
+                {typeof summaryData.sundayDeductionTriggered === "boolean" && (
+                  <p className="mt-1 text-[11px] font-medium text-slate-500">
+                    {summaryData.sundayDeductionTriggered
+                      ? `Sunday penalty: ₹${Number(
+                          salaryData.sundayDeduction || 0,
+                        ).toLocaleString("en-IN")} · ${
+                          summaryData.sundayDeductionDays ?? 0
+                        } day(s)`
+                      : "Sunday penalty not triggered"}
+                  </p>
+                )}
               </div>
             </div>
           </div>
@@ -599,7 +699,189 @@ const Hrms = () => {
               </div>
             </div>
           </div>
-        </div>
+              </>
+            ) : (
+              <section className="space-y-5">
+                {loadingYearlyReport ? (
+                  <div className="flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white py-16 text-xs text-slate-400">
+                    <Loader2 className="h-5 w-5 animate-spin text-sky-500" />
+                    Loading yearly report...
+                  </div>
+                ) : yearlyData ? (
+                  <>
+                    <div className="flex flex-col gap-2 rounded-2xl border border-slate-200 bg-white p-5 sm:flex-row sm:items-center sm:justify-between">
+                      <div className="flex items-center gap-3">
+                        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-50 text-sky-600">
+                          <BarChart3 className="h-5 w-5" />
+                        </div>
+                        <div>
+                          <h2 className="text-sm font-bold text-slate-800">
+                            Yearly Report · {yearlyData.year || year}
+                          </h2>
+                          <p className="text-xs text-slate-500">
+                            {yearlyData.employee?.name || selectedEmp?.name} ·{" "}
+                            {yearlyData.employee?.department ||
+                              selectedEmp?.department ||
+                              "Employee"}
+                          </p>
+                        </div>
+                      </div>
+                      <p className="text-xs text-slate-500">
+                        Annual attendance, leave, and salary summary
+                      </p>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                      {[
+                        {
+                          label: "Total Year Salary",
+                          value: `₹${Number(
+                            yearlyData.yearSummary?.totalYearSalary || 0,
+                          ).toLocaleString("en-IN")}`,
+                          style: "bg-emerald-50 text-emerald-700",
+                        },
+                        {
+                          label: "Present Days",
+                          value: yearlyData.yearSummary?.totalYearPresent || 0,
+                          style: "bg-sky-50 text-sky-700",
+                        },
+                        {
+                          label: "Absent Days",
+                          value: yearlyData.yearSummary?.totalYearAbsent || 0,
+                          style: "bg-rose-50 text-rose-700",
+                        },
+                        {
+                          label: "Half Days",
+                          value: yearlyData.yearSummary?.totalYearHalfDays || 0,
+                          style: "bg-indigo-50 text-indigo-700",
+                        },
+                        {
+                          label: "Leave Days",
+                          value: yearlyData.yearSummary?.totalYearLeaves || 0,
+                          style: "bg-amber-50 text-amber-700",
+                        },
+                        {
+                          label: "Paid Casual Leave Days",
+                          value:
+                            yearlyData.yearSummary
+                              ?.totalYearPaidCasualLeaveDays || 0,
+                          style: "bg-teal-50 text-teal-700",
+                        },
+                      ].map((item) => (
+                        <div
+                          key={item.label}
+                          className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs"
+                        >
+                          <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+                            {item.label}
+                          </p>
+                          <p
+                            className={`mt-3 inline-flex rounded-xl px-3 py-1.5 text-xl font-bold ${item.style}`}
+                          >
+                            {item.value}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
+                      <div className="mb-4">
+                        <h3 className="text-sm font-bold text-slate-800">
+                          Month-wise Breakdown
+                        </h3>
+                        <p className="mt-1 text-xs text-slate-500">
+                          Monthly attendance, leave quota, payable days, and
+                          salary.
+                        </p>
+                      </div>
+                      <div className="overflow-x-auto">
+                        <table className="w-full min-w-[1050px] border-collapse text-left text-xs">
+                          <thead>
+                            <tr className="border-b border-slate-100 text-[10px] uppercase tracking-wide text-slate-400">
+                              <th className="px-3 py-3">Month</th>
+                              <th className="px-3 py-3">Present</th>
+                              <th className="px-3 py-3">Absent</th>
+                              <th className="px-3 py-3">Half day</th>
+                              <th className="px-3 py-3">Leaves</th>
+                              <th className="px-3 py-3">Paid CL</th>
+                              <th className="px-3 py-3">Unpaid leave</th>
+                              <th className="px-3 py-3">Weekends</th>
+                              <th className="px-3 py-3">Payable days</th>
+                              <th className="px-3 py-3">Earned salary</th>
+                              <th className="px-3 py-3">Deduction</th>
+                              <th className="px-3 py-3">CL used / left</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100">
+                            {(yearlyData.months || []).map((monthReport) => (
+                              <tr
+                                key={`${monthReport.monthIndex}-${monthReport.month}`}
+                                className="text-slate-600"
+                              >
+                                <th className="whitespace-nowrap px-3 py-3 font-semibold text-slate-800">
+                                  {monthReport.month}
+                                </th>
+                                <td className="px-3 py-3">
+                                  {monthReport.present ?? 0}
+                                </td>
+                                <td className="px-3 py-3">
+                                  {monthReport.absent ?? 0}
+                                </td>
+                                <td className="px-3 py-3">
+                                  {monthReport.halfDay ?? 0}
+                                </td>
+                                <td className="px-3 py-3">
+                                  {monthReport.leaves ?? 0}
+                                </td>
+                                <td className="px-3 py-3">
+                                  {monthReport.paidCasualLeaveDays ?? 0}
+                                </td>
+                                <td className="px-3 py-3">
+                                  {monthReport.unpaidLeaveDays ?? 0}
+                                </td>
+                                <td className="px-3 py-3">
+                                  {monthReport.weekends ?? 0}
+                                </td>
+                                <td className="px-3 py-3">
+                                  {monthReport.payableDays ?? 0}
+                                </td>
+                                <td className="whitespace-nowrap px-3 py-3 font-semibold text-emerald-700">
+                                  ₹
+                                  {Number(
+                                    monthReport.earnedSalary || 0,
+                                  ).toLocaleString("en-IN")}
+                                </td>
+                                <td className="whitespace-nowrap px-3 py-3 font-semibold text-rose-600">
+                                  ₹
+                                  {Number(monthReport.deduction || 0).toLocaleString(
+                                    "en-IN",
+                                  )}
+                                </td>
+                                <td className="whitespace-nowrap px-3 py-3">
+                                  {monthReport.leaveQuota?.casualLeaveUsed ?? 0} /{" "}
+                                  {monthReport.leaveQuota
+                                    ?.casualLeaveRemaining ?? 0}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                      {!yearlyData.months?.length && (
+                        <p className="py-8 text-center text-xs text-slate-400">
+                          No monthly records found for this year.
+                        </p>
+                      )}
+                    </div>
+                  </>
+                ) : (
+                  <div className="rounded-2xl border border-slate-200 bg-white py-12 text-center text-xs text-slate-500">
+                    {yearlyReportError || "No yearly report available."}
+                  </div>
+                )}
+              </section>
+            )}
+          </div>
       </main>
     </div>
   );

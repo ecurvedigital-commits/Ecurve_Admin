@@ -20,39 +20,59 @@ const TlDashboard = () => {
   const navigate = useNavigate();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [dashboardError, setDashboardError] = useState("");
+  const [updatingTaskId, setUpdatingTaskId] = useState(null);
 
   useEffect(() => {
+    let active = true;
+
     const fetchDashboard = async () => {
       try {
-        setLoading(true);
         const res = await getTrainerDashboard();
-        if (res?.success) {
+        if (active && res?.success) {
           setData(res);
+        } else if (active) {
+          setDashboardError(
+            res?.message || "Failed to load trainer dashboard.",
+          );
         }
       } catch (error) {
-        console.error(error);
+        if (active) {
+          setDashboardError(
+            error.response?.data?.message ||
+              "Failed to load trainer dashboard.",
+          );
+        }
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     };
 
     fetchDashboard();
+    return () => {
+      active = false;
+    };
   }, []);
 
   const handleStatusToggle = async (taskId, currentStatus) => {
     const nextStatus = currentStatus === "completed" ? "pending" : "completed";
     try {
+      setUpdatingTaskId(taskId);
       const res = await updateTaskStatus(taskId, nextStatus);
       if (res?.success) {
         setData((prev) => ({
           ...prev,
-          recentTasks: prev.recentTasks.map((t) =>
-            t._id === taskId ? { ...t, status: nextStatus } : t,
+          recentTasks: (prev?.recentTasks || []).map((task) =>
+            task._id === taskId ? { ...task, status: nextStatus } : task,
           ),
         }));
       }
     } catch (error) {
-      console.error(error);
+      setDashboardError(
+        error.response?.data?.message || "Failed to update task status.",
+      );
+    } finally {
+      setUpdatingTaskId(null);
     }
   };
 
@@ -82,6 +102,12 @@ const TlDashboard = () => {
         <Topbar title="Trainer Dashboard" role="trainer" />
 
         <main className="flex-1 p-6 sm:p-8 space-y-6 overflow-y-auto">
+          {dashboardError && (
+            <div className="flex items-center gap-2 rounded-2xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-700">
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              <span>{dashboardError}</span>
+            </div>
+          )}
           {loading ? (
             <div className="py-24 flex justify-center items-center gap-2 text-slate-400 text-xs">
               <Loader2 className="h-5 w-5 animate-spin text-emerald-600" />
@@ -89,7 +115,7 @@ const TlDashboard = () => {
             </div>
           ) : !data ? (
             <div className="py-24 text-center text-slate-400 text-xs">
-              Failed to load trainer dashboard.
+              {dashboardError || "Failed to load trainer dashboard."}
             </div>
           ) : (
             <>
@@ -192,12 +218,6 @@ const TlDashboard = () => {
                       <Clock className="h-4 w-4 text-emerald-600" />
                       Assigned Daily Tasks
                     </h3>
-                    <button
-                      onClick={() => navigate("/tl/assign-tasks")}
-                      className="text-xs text-emerald-600 hover:text-emerald-700 font-bold flex items-center gap-1 cursor-pointer"
-                    >
-                      Manage Tasks <ArrowRight className="h-3.5 w-3.5" />
-                    </button>
                   </div>
 
                   {!data.recentTasks || data.recentTasks.length === 0 ? (
@@ -233,13 +253,18 @@ const TlDashboard = () => {
                             onClick={() =>
                               handleStatusToggle(task._id, task.status)
                             }
-                            className={`flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold border cursor-pointer transition shrink-0 ${
+                            disabled={updatingTaskId === task._id}
+                            className={`flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold border cursor-pointer transition shrink-0 disabled:opacity-60 ${
                               task.status === "completed"
                                 ? "bg-emerald-50 text-emerald-600 border-emerald-100 hover:bg-emerald-100"
                                 : "bg-amber-50 text-amber-600 border-amber-100 hover:bg-amber-100"
                             }`}
                           >
-                            <CheckCircle2 className="h-3.5 w-3.5" />
+                            {updatingTaskId === task._id ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <CheckCircle2 className="h-3.5 w-3.5" />
+                            )}
                             <span className="capitalize">{task.status}</span>
                           </button>
                         </div>

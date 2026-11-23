@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import Sidebar from "../../components/Sidebar";
 import Topbar from "../../components/Topbar";
+import ConfirmModal from "../../components/ConfirmModal";
 import {
   Trash2,
   CheckCircle2,
@@ -11,6 +12,8 @@ import {
   ChevronLeft,
   ChevronRight,
   Calendar,
+  AlertCircle,
+  ClipboardList,
 } from "lucide-react";
 import { getAdminUsers } from "../../service/api/users";
 import {
@@ -19,35 +22,44 @@ import {
   deleteActiveClientProject,
 } from "../../service/api/activeClient";
 import { getClientProjects } from "../../service/api/clientProject";
+import { getAdminTrainers } from "../../service/api/trainer";
 
-const DAYS_OF_WEEK = [
-  "Monday",
-  "Tuesday",
-  "Wednesday",
-  "Thursday",
-  "Friday",
-  "Saturday",
-  "Sunday",
-];
+const formatDisplayDate = (value) => {
+  if (!value) return "";
+
+  const date = new Date(`${String(value).slice(0, 10)}T00:00:00`);
+  if (Number.isNaN(date.getTime())) return String(value);
+
+  return date.toLocaleDateString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+};
 
 const ActiveClients = () => {
   const [clients, setClients] = useState([]);
   const [employees, setEmployees] = useState([]);
+  const [trainers, setTrainers] = useState([]);
   const [projectList, setProjectList] = useState([]);
   const [selectedProjectId, setSelectedProjectId] = useState("");
-  const [clientName, setClientName] = useState("");
-  const [projectName, setProjectName] = useState("");
   const [description, setDescription] = useState("");
-  const [startDate, setStartDate] = useState("");
-  const [endDate, setEndDate] = useState("");
-  const [monthYear, setMonthYear] = useState("");
-  const [tasks, setTasks] = useState([
-    { week: "", days: [], text: "", assignee: "" },
-  ]);
   const [loading, setLoading] = useState(false);
   const [fetching, setFetching] = useState(false);
   const [successMsg, setSuccessMsg] = useState("");
   const [modalImage, setModalImage] = useState(null);
+  const [projectToDelete, setProjectToDelete] = useState(null);
+  const [deleteLoading, setDeleteLoading] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
+  const [taskForm, setTaskForm] = useState({
+    title: "",
+    description: "",
+    deadline: "",
+    cost: "",
+    trainerId: "",
+  });
+  const [taskError, setTaskError] = useState("");
+  const [trainerError, setTrainerError] = useState("");
 
   const [filterDate, setFilterDate] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
@@ -90,125 +102,132 @@ const ActiveClients = () => {
     fetchInitialData();
   }, []);
 
-  const handleProjectSelect = (e) => {
-    const selectedId = e.target.value;
-    setSelectedProjectId(selectedId);
+  useEffect(() => {
+    let active = true;
 
-    const foundProject = projectList.find((item) => item._id === selectedId);
-    if (foundProject) {
-      setClientName(foundProject.clientName || "");
-      setProjectName(foundProject.projectName || "");
-    } else {
-      setClientName("");
-      setProjectName("");
-    }
-  };
-
-  const handleStartDateChange = (e) => {
-    const val = e.target.value;
-    setStartDate(val);
-    if (val) {
-      const dateObj = new Date(val);
-      const formattedMonthYear = dateObj.toLocaleString("en-US", {
-        month: "long",
-        year: "numeric",
+    getAdminTrainers()
+      .then((res) => {
+        if (!active) return;
+        if (res?.success && Array.isArray(res?.trainers)) {
+          setTrainers(res.trainers);
+        } else {
+          setTrainerError(res?.message || "Unable to load trainers.");
+        }
+      })
+      .catch((err) => {
+        if (active) {
+          setTrainerError(
+            err.response?.data?.message || "Unable to load trainers.",
+          );
+        }
       });
-      setMonthYear(formattedMonthYear);
 
-      const firstDayOfMonth = new Date(
-        dateObj.getFullYear(),
-        dateObj.getMonth(),
-        1,
-      );
-      const dayIndex = dateObj.getDate();
-      const calculatedWeek = `Week ${Math.ceil((dayIndex + firstDayOfMonth.getDay()) / 7)}`;
+    return () => {
+      active = false;
+    };
+  }, []);
 
-      const updatedTasks = [...tasks];
-      if (updatedTasks.length > 0) {
-        updatedTasks[0].week = calculatedWeek;
-      }
-      setTasks(updatedTasks);
-    }
-  };
-
-  const handleAddTaskField = () => {
-    setTasks([...tasks, { week: "", days: [], text: "", assignee: "" }]);
-  };
-
-  const handleTaskChange = (index, field, value) => {
-    const updated = [...tasks];
-    updated[index][field] = value;
-    setTasks(updated);
-  };
-
-  const handleDayToggle = (index, day) => {
-    const updated = [...tasks];
-    const currentDays = updated[index].days || [];
-    if (currentDays.includes(day)) {
-      updated[index].days = currentDays.filter((d) => d !== day);
-    } else {
-      updated[index].days = [...currentDays, day];
-    }
-    setTasks(updated);
-  };
-
-  const handleRemoveTaskField = (index) => {
-    setTasks(tasks.filter((_, i) => i !== index));
+  const handleProjectSelect = (e) => {
+    setSelectedProjectId(e.target.value);
   };
 
   const handleAssignProject = async (e) => {
     e.preventDefault();
-    if (!clientName || !projectName || !monthYear) return;
+    if (!selectedProjectId) return;
 
+    setTaskError("");
     setLoading(true);
     try {
-      const payload = {
-        clientName,
-        projectName,
-        description,
-        monthYear,
-        startDate,
-        endDate,
-        tasks: tasks.filter(
-          (t) =>
-            t.week.trim() !== "" &&
-            t.text.trim() !== "" &&
-            t.assignee &&
-            t.days.length > 0,
-        ),
-      };
+      const res = await assignActiveClientProject({
+        clientProjectId: selectedProjectId,
+        projectDescription: description,
+        title: taskForm.title.trim(),
+        taskDescription: taskForm.description.trim(),
+        deadline: taskForm.deadline,
+        cost: Number(taskForm.cost),
+        trainerId: taskForm.trainerId,
+      });
 
-      const res = await assignActiveClientProject(payload);
-      if (res?.success || res) {
-        setSuccessMsg("Project and responsibilities assigned successfully!");
-        setSelectedProjectId("");
-        setClientName("");
-        setProjectName("");
-        setDescription("");
-        setStartDate("");
-        setEndDate("");
-        setMonthYear("");
-        setTasks([{ week: "", days: [], text: "", assignee: "" }]);
-        setCurrentPage(1);
-        fetchInitialData();
-        setTimeout(() => setSuccessMsg(""), 4000);
+      if (res?.success === false) {
+        setTaskError(res.message || "Failed to save project and assign task.");
+        return;
       }
+
+      setSuccessMsg(res?.message || "Project and trainer task saved successfully!");
+      setSelectedProjectId("");
+      setDescription("");
+      setTaskForm({
+        title: "",
+        description: "",
+        deadline: "",
+        cost: "",
+        trainerId: "",
+      });
+      setCurrentPage(1);
+
+      try {
+        const clientsRes = await getActiveClients();
+        if (clientsRes?.success && Array.isArray(clientsRes?.data)) {
+          setClients(clientsRes.data);
+        } else if (Array.isArray(clientsRes)) {
+          setClients(clientsRes);
+        }
+      } catch {
+        setTaskError("Project and task were saved, but the project list could not be refreshed.");
+      }
+
+      setTimeout(() => setSuccessMsg(""), 4000);
     } catch (err) {
-      console.error(err);
+      setTaskError(
+        err.response?.data?.message ||
+          "Unable to save the project and assign the task.",
+      );
     } finally {
       setLoading(false);
     }
   };
 
-  const handleDeleteClient = async (id) => {
-    if (!window.confirm("Are you sure you want to delete this project?"))
-      return;
+  const handleDeleteClient = async () => {
+    if (!projectToDelete?._id || deleteLoading) return;
+
+    setDeleteError("");
+    setDeleteLoading(true);
     try {
-      await deleteActiveClientProject(id);
-      setClients(clients.filter((c) => c._id !== id));
+      await deleteActiveClientProject(projectToDelete._id);
+      setClients((prev) =>
+        prev.filter((client) => client._id !== projectToDelete._id),
+      );
+      setProjectToDelete(null);
     } catch (err) {
-      console.error(err);
+      setDeleteError(
+        err.response?.data?.message || "Unable to delete this project.",
+      );
+    } finally {
+      setDeleteLoading(false);
     }
+  };
+
+  const getTaskTrainerName = (task) => {
+    const assignedTrainer = task.trainerId || task.trainer;
+    if (assignedTrainer && typeof assignedTrainer === "object") {
+      return assignedTrainer.name || "Trainer";
+    }
+
+    const foundTrainer = trainers.find(
+      (trainer) => trainer._id === assignedTrainer,
+    );
+    return foundTrainer?.name || "Trainer";
+  };
+
+  const getTaskStatusClass = (status) => {
+    const normalizedStatus = String(status || "assigned").toLowerCase();
+    if (["completed", "complete", "done"].includes(normalizedStatus)) {
+      return "border-emerald-100 bg-emerald-50 text-emerald-700";
+    }
+    if (normalizedStatus.includes("progress")) {
+      return "border-sky-100 bg-sky-50 text-sky-700";
+    }
+    return "border-amber-100 bg-amber-50 text-amber-700";
   };
 
   const getAssigneeName = (assignee) => {
@@ -242,13 +261,24 @@ const ActiveClients = () => {
     indexOfLastItem,
   );
   const totalPages = Math.ceil(processedClients.length / itemsPerPage) || 1;
-
   return (
     <div className="min-h-screen bg-white flex">
       <Sidebar />
       <div className="flex-1 flex flex-col min-w-0">
-        <Topbar title="Active Client & Responsibility Management" />
+        <Topbar title="Active Client Project & Task Management" />
         <main className="flex-1 p-6 sm:p-8 space-y-8 overflow-y-auto">
+          {taskError && (
+            <div className="p-4 bg-rose-50 border border-rose-200 text-rose-700 rounded-2xl text-xs font-bold flex items-center gap-2">
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              <span>{taskError}</span>
+            </div>
+          )}
+          {trainerError && (
+            <div className="p-4 bg-rose-50 border border-rose-200 text-rose-700 rounded-2xl text-xs font-bold flex items-center gap-2">
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              <span>{trainerError}</span>
+            </div>
+          )}
           {successMsg && (
             <div className="p-4 bg-emerald-50 border border-emerald-200 text-emerald-700 rounded-2xl text-xs font-bold flex items-center gap-2">
               <CheckCircle2 className="h-4 w-4 shrink-0" />
@@ -259,11 +289,10 @@ const ActiveClients = () => {
           <div className="bg-white border border-slate-100 rounded-3xl p-6 sm:p-8 shadow-sm">
             <div className="mb-6">
               <h2 className="text-base font-extrabold text-slate-900">
-                Assign Project & Staff Responsibilities
+                Create Project & Assign Trainer Task
               </h2>
               <p className="text-xs text-slate-400 mt-0.5">
-                Select project timeline via calendar, auto-configure weeks, and
-                assign flexible days.
+                Add project details and assign work to a trainer in one step.
               </p>
             </div>
 
@@ -287,78 +316,6 @@ const ActiveClients = () => {
                 </select>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                    Client Name
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    readOnly
-                    placeholder="Auto-filled from selection"
-                    value={clientName}
-                    className="w-full px-3.5 py-2.5 bg-slate-100 border border-slate-200 rounded-xl text-xs text-slate-600 outline-none cursor-not-allowed"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                    Project Name
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    readOnly
-                    placeholder="Auto-filled from selection"
-                    value={projectName}
-                    className="w-full px-3.5 py-2.5 bg-slate-100 border border-slate-200 rounded-xl text-xs text-slate-600 outline-none cursor-not-allowed"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                    Start Date (Calendar)
-                  </label>
-                  <input
-                    type="date"
-                    required
-                    value={startDate}
-                    onChange={handleStartDateChange}
-                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:bg-white focus:border-sky-500 cursor-pointer font-medium text-slate-700"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                    End Date (Calendar)
-                  </label>
-                  <input
-                    type="date"
-                    required
-                    value={endDate}
-                    onChange={(e) => setEndDate(e.target.value)}
-                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:bg-white focus:border-sky-500 cursor-pointer font-medium text-slate-700"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                    Month & Year (Auto)
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    readOnly
-                    placeholder="Auto-calculated"
-                    value={monthYear}
-                    className="w-full px-3.5 py-2.5 bg-slate-100 border border-slate-200 rounded-xl text-xs text-slate-600 outline-none cursor-not-allowed font-medium"
-                  />
-                </div>
-              </div>
-
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1.5">
                   Project Description
@@ -372,108 +329,126 @@ const ActiveClients = () => {
                 />
               </div>
 
-              <div className="space-y-4 pt-2">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-bold text-slate-700">
-                    Week & Day-Wise Task Allocations
-                  </label>
-                  <button
-                    type="button"
-                    onClick={handleAddTaskField}
-                    className="text-xs font-bold text-sky-600 hover:text-sky-700 cursor-pointer"
-                  >
-                    + Add Task Item
-                  </button>
+              <div className="space-y-4 rounded-2xl border border-indigo-100 bg-indigo-50/40 p-4">
+                <div>
+                  <h3 className="text-xs font-extrabold text-slate-800">
+                    Task to Assign to Trainer
+                  </h3>
+                  <p className="mt-1 text-[11px] text-slate-500">
+                    Project details and trainer task will be saved together.
+                  </p>
                 </div>
 
-                {tasks.map((task, index) => (
-                  <div
-                    key={index}
-                    className="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-3"
-                  >
-                    <div className="flex flex-col sm:flex-row gap-3">
-                      <input
-                        type="text"
-                        placeholder="Week (e.g. Week 1)"
-                        value={task.week}
-                        onChange={(e) =>
-                          handleTaskChange(index, "week", e.target.value)
-                        }
-                        className="w-full sm:w-40 px-3.5 py-2 bg-white border border-slate-200 rounded-xl text-xs outline-none focus:border-sky-500"
-                      />
-
-                      <input
-                        type="text"
-                        placeholder="Task details (e.g. Design wireframes)"
-                        value={task.text}
-                        onChange={(e) =>
-                          handleTaskChange(index, "text", e.target.value)
-                        }
-                        className="flex-1 px-3.5 py-2 bg-white border border-slate-200 rounded-xl text-xs outline-none focus:border-sky-500"
-                      />
-
-                      <select
-                        value={task.assignee}
-                        onChange={(e) =>
-                          handleTaskChange(index, "assignee", e.target.value)
-                        }
-                        className="w-full sm:w-48 px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-700 outline-none focus:border-sky-500"
-                      >
-                        <option value="">Select Assignee</option>
-                        {employees.map((emp) => (
-                          <option key={emp._id} value={emp._id}>
-                            {emp.name} ({emp.department || emp.role || "Staff"})
-                          </option>
-                        ))}
-                      </select>
-
-                      {tasks.length > 1 && (
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveTaskField(index)}
-                          className="p-2 text-rose-500 hover:bg-rose-50 rounded-xl cursor-pointer self-center"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      )}
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <span className="text-[11px] font-bold text-slate-500">
-                        Select Days:
-                      </span>
-                      <div className="flex flex-wrap gap-2">
-                        {DAYS_OF_WEEK.map((day) => {
-                          const isSelected = task.days?.includes(day);
-                          return (
-                            <button
-                              key={day}
-                              type="button"
-                              onClick={() => handleDayToggle(index, day)}
-                              className={`px-3 py-1 rounded-lg text-xs font-medium border cursor-pointer transition-colors ${
-                                isSelected
-                                  ? "bg-sky-500 text-white border-sky-500 shadow-sm"
-                                  : "bg-white text-slate-600 border-slate-200 hover:bg-slate-100"
-                              }`}
-                            >
-                              {day}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1.5 block text-xs font-bold text-slate-700">
+                      Task Title
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      maxLength={150}
+                      value={taskForm.title}
+                      onChange={(e) =>
+                        setTaskForm({ ...taskForm, title: e.target.value })
+                      }
+                      placeholder="Build landing page"
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs outline-none focus:border-sky-500"
+                    />
                   </div>
-                ))}
+
+                  <div>
+                    <label className="mb-1.5 block text-xs font-bold text-slate-700">
+                      Deadline (YYYY-MM-DD)
+                    </label>
+                    <input
+                      type="date"
+                      required
+                      value={taskForm.deadline}
+                      onChange={(e) =>
+                        setTaskForm({ ...taskForm, deadline: e.target.value })
+                      }
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs outline-none focus:border-sky-500"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="mb-1.5 block text-xs font-bold text-slate-700">
+                    Task Description
+                  </label>
+                  <textarea
+                    required
+                    rows={3}
+                    maxLength={2000}
+                    value={taskForm.description}
+                    onChange={(e) =>
+                      setTaskForm({ ...taskForm, description: e.target.value })
+                    }
+                    placeholder="Describe the work to be completed"
+                    className="w-full resize-y rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs outline-none focus:border-sky-500"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1.5 block text-xs font-bold text-slate-700">
+                      Cost
+                    </label>
+                    <input
+                      type="number"
+                      required
+                      min="0.01"
+                      step="0.01"
+                      value={taskForm.cost}
+                      onChange={(e) =>
+                        setTaskForm({ ...taskForm, cost: e.target.value })
+                      }
+                      placeholder="2500"
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs outline-none focus:border-sky-500"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-1.5 block text-xs font-bold text-slate-700">
+                      Assign Trainer
+                    </label>
+                    <select
+                      required
+                      value={taskForm.trainerId}
+                      onChange={(e) =>
+                        setTaskForm({ ...taskForm, trainerId: e.target.value })
+                      }
+                      disabled={trainers.length === 0}
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-medium text-slate-700 outline-none focus:border-sky-500 disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      <option value="">Select a trainer</option>
+                      {trainers.map((trainer) => (
+                        <option key={trainer._id} value={trainer._id}>
+                          {trainer.name}
+                          {trainer.designation
+                            ? ` (${trainer.designation})`
+                            : ""}
+                        </option>
+                      ))}
+                    </select>
+                    {trainers.length === 0 && !trainerError && (
+                      <p className="mt-1 text-[10px] text-slate-400">
+                        No trainers available to assign.
+                      </p>
+                    )}
+                  </div>
+                </div>
               </div>
 
               <div className="pt-3">
                 <button
                   type="submit"
-                  disabled={loading}
+                  disabled={loading || trainers.length === 0}
                   className="px-6 py-2.5 bg-sky-500 hover:bg-sky-600 text-white rounded-xl text-xs font-bold shadow-md shadow-sky-500/25 transition-all cursor-pointer flex items-center gap-2"
                 >
                   {loading && <Loader2 className="h-4 w-4 animate-spin" />}
-                  <span>Save & Assign Responsibilities</span>
+                  <span>Save Project & Assign Task</span>
                 </button>
               </div>
             </form>
@@ -481,11 +456,16 @@ const ActiveClients = () => {
 
           <div className="bg-white border border-slate-100 rounded-3xl p-6 sm:p-8 shadow-sm space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <h3 className="text-base font-extrabold text-slate-900">
-                Active Client Projects & Employee Submissions Review
-              </h3>
+              <div>
+                <h3 className="text-base font-extrabold text-slate-900">
+                  Active Client Projects
+                </h3>
+                <p className="mt-1 text-xs text-slate-500">
+                  Review trainer assignments and employee submissions.
+                </p>
+              </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <div className="relative flex items-center">
                   <Calendar className="absolute left-3.5 h-3.5 w-3.5 text-slate-400" />
                   <input
@@ -526,89 +506,128 @@ const ActiveClients = () => {
                   {currentClients.map((client) => (
                     <div
                       key={client._id}
-                      className="p-5 bg-slate-50/70 border border-slate-200/80 rounded-2xl space-y-4 flex flex-col justify-between"
+                      className="relative flex flex-col justify-between space-y-5 overflow-hidden rounded-3xl border border-slate-200 bg-gradient-to-br from-white to-slate-50 px-5 pb-5 pt-6 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-indigo-100/40 sm:px-6 sm:pb-6"
                     >
+                      <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-sky-500 via-indigo-500 to-emerald-400" />
                       <div className="space-y-2">
                         <div className="flex items-center justify-between">
-                          <span className="text-[10px] font-extrabold uppercase px-2.5 py-1 bg-sky-100 text-sky-700 rounded-lg flex items-center gap-1.5">
+                          <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-100 bg-sky-50 px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-wide text-sky-700">
                             <Building2 className="h-3 w-3" />
                             {client.clientName}
                           </span>
                           <button
-                            onClick={() => handleDeleteClient(client._id)}
-                            className="text-slate-400 hover:text-rose-600 p-1 cursor-pointer"
+                            type="button"
+                            aria-label={`Delete ${client.projectName}`}
+                            title="Delete project"
+                            onClick={() => {
+                              setDeleteError("");
+                              setProjectToDelete(client);
+                            }}
+                            className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-400 transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
                           >
                             <Trash2 className="h-4 w-4" />
                           </button>
                         </div>
 
-                        <h4 className="text-sm font-bold text-slate-900">
+                        <h4 className="text-lg font-extrabold tracking-tight text-slate-900">
                           {client.projectName}
                         </h4>
-                        {client.description && (
-                          <p className="text-xs text-slate-600">
-                            {client.description}
+                        {(client.projectDescription || client.description) && (
+                          <p className="line-clamp-2 text-sm leading-6 text-slate-600">
+                            {client.projectDescription || client.description}
                           </p>
                         )}
                         {(client.startDate || client.endDate) && (
-                          <p className="text-[11px] font-mono text-slate-400">
-                            Timeline: {client.startDate} to {client.endDate}
-                          </p>
+                          <div className="inline-flex flex-wrap items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-[11px] font-medium text-slate-500">
+                            <Calendar className="h-3.5 w-3.5 text-sky-500" />
+                            <span>
+                              {client.startDate
+                                ? formatDisplayDate(client.startDate)
+                                : "Start date"}
+                              {" - "}
+                              {client.endDate
+                                ? formatDisplayDate(client.endDate)
+                                : "End date"}
+                            </span>
+                          </div>
                         )}
                       </div>
 
-                      <div className="space-y-2 pt-2 border-t border-slate-200">
-                        <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wide">
-                          Assigned Responsibilities:
-                        </span>
-                        {client.tasks?.length > 0 ? (
-                          <ul className="space-y-2">
-                            {client.tasks.map((t, i) => (
+                      <div className="space-y-3 border-t border-slate-200 pt-4">
+                        <div className="flex items-center justify-between gap-3">
+                          <span className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wide text-indigo-700">
+                            <ClipboardList className="h-3.5 w-3.5" />
+                            Assigned Work
+                          </span>
+                          <span className="rounded-full bg-indigo-50 px-2.5 py-1 text-[10px] font-bold text-indigo-700">
+                            {client.assignedTasks?.length || 0}
+                          </span>
+                        </div>
+                        {client.assignedTasks?.length > 0 ? (
+                          <ul className="space-y-2.5">
+                            {client.assignedTasks.map((task, index) => (
                               <li
-                                key={i}
-                                className="text-xs bg-white p-3 rounded-xl border border-slate-200 space-y-2"
+                                key={task._id || index}
+                                className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition-colors hover:border-indigo-200"
                               >
-                                <div className="flex items-center justify-between gap-2">
-                                  <span className="text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md">
-                                    {t.week}
+                                <div className="flex items-start justify-between gap-2">
+                                  <span className="text-sm font-bold leading-5 text-slate-800">
+                                    {task.title}
                                   </span>
-                                  <span className="text-[10px] font-bold text-sky-700 bg-sky-50 px-2 py-0.5 rounded-md">
-                                    {getAssigneeName(t.assignee)}
-                                  </span>
-                                </div>
-                                <p className="text-slate-800 font-semibold">
-                                  {t.text}
-                                </p>
-                                <div className="flex flex-wrap gap-1 pt-1">
-                                  {t.days?.map((day, dIdx) => (
-                                    <span
-                                      key={dIdx}
-                                      className="text-[9px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded font-medium"
-                                    >
-                                      {day}
+                                  {task.cost != null && (
+                                    <span className="shrink-0 rounded-full border border-emerald-100 bg-emerald-50 px-2.5 py-1 text-[11px] font-extrabold text-emerald-700">
+                                      ₹{Number(task.cost).toLocaleString("en-IN")}
                                     </span>
-                                  ))}
+                                  )}
+                                </div>
+                                {(task.taskDescription || task.description) && (
+                                  <p className="line-clamp-3 text-xs leading-5 text-slate-600">
+                                    {task.taskDescription || task.description}
+                                  </p>
+                                )}
+                                {task.dueDate && (
+                                  <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-50 px-2.5 py-1.5 text-[11px] font-semibold text-slate-600">
+                                    <Calendar className="h-3.5 w-3.5 text-indigo-500" />
+                                    Due {formatDisplayDate(task.dueDate)}
+                                  </span>
+                                )}
+                                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2">
+                                  <span className="text-xs font-semibold text-slate-600">
+                                    {getTaskTrainerName(task)}
+                                  </span>
+                                  <span
+                                    className={`rounded-full border px-2.5 py-1 text-[10px] font-bold capitalize ${getTaskStatusClass(task.status)}`}
+                                  >
+                                    {task.status || "Assigned"}
+                                  </span>
                                 </div>
                               </li>
                             ))}
                           </ul>
                         ) : (
-                          <p className="text-xs text-slate-400">
-                            No tasks specified.
-                          </p>
+                          <div className="rounded-2xl border border-dashed border-slate-200 bg-white/70 px-4 py-5 text-center">
+                            <p className="text-xs font-semibold text-slate-500">
+                              No work assigned yet
+                            </p>
+                            <p className="mt-1 text-[11px] text-slate-400">
+                              Assigned tasks will appear here.
+                            </p>
+                          </div>
                         )}
                       </div>
 
-                      <div className="space-y-2 pt-2 border-t border-slate-200">
-                        <div className="flex items-center justify-between">
-                          <span className="text-[11px] font-bold text-emerald-600 uppercase tracking-wide">
-                            Employee Submissions{" "}
-                            {filterDate ? `(${filterDate})` : ""}:
+                      <div className="space-y-3 border-t border-slate-200 pt-4">
+                        <div className="flex items-center justify-between gap-3">
+                          <span className="text-xs font-extrabold uppercase tracking-wide text-emerald-700">
+                            Employee Updates
+                          </span>
+                          <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-bold text-emerald-700">
+                            {client.filteredSubmissions?.length || 0}
                           </span>
                         </div>
 
                         {client.filteredSubmissions?.length > 0 ? (
-                          <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
+                          <div className="max-h-56 space-y-2 overflow-y-auto pr-1">
                             {client.filteredSubmissions.map((sub, sIdx) => {
                               const submissionDate = sub.submittedAt
                                 ? new Date(sub.submittedAt).toLocaleDateString()
@@ -626,22 +645,23 @@ const ActiveClients = () => {
                               return (
                                 <div
                                   key={sIdx}
-                                  className="text-xs bg-emerald-50/50 p-2.5 rounded-xl border border-emerald-100 space-y-1.5"
+                                  className="space-y-2 rounded-2xl border border-emerald-100 bg-emerald-50/50 p-3"
                                 >
-                                  <div className="flex items-center justify-between">
-                                    <span className="font-bold text-slate-900">
+                                  <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <span className="text-xs font-bold text-slate-900">
                                       {sub.employeeId?.name ||
                                         getAssigneeName(sub.employeeId)}
                                     </span>
-                                    <span className="text-[10px] text-slate-400 font-mono">
-                                      {submissionDate} at {submissionTime}
+                                    <span className="text-[10px] font-medium text-slate-500">
+                                      {submissionDate}
+                                      {submissionTime && ` · ${submissionTime}`}
                                     </span>
                                   </div>
-                                  <p className="text-slate-700 font-medium">
+                                  <p className="text-xs font-medium leading-5 text-slate-700">
                                     {sub.taskText}
                                   </p>
                                   {sub.comment && (
-                                    <p className="text-[11px] text-slate-500 italic">
+                                    <p className="border-l-2 border-emerald-200 pl-2 text-[11px] italic text-slate-500">
                                       "{sub.comment}"
                                     </p>
                                   )}
@@ -661,7 +681,7 @@ const ActiveClients = () => {
                             })}
                           </div>
                         ) : (
-                          <p className="text-xs text-slate-400 italic">
+                          <p className="rounded-2xl bg-slate-50 px-3 py-4 text-center text-xs italic text-slate-400">
                             {filterDate
                               ? "No submissions found for this date."
                               : "No submissions yet."}
@@ -736,6 +756,20 @@ const ActiveClients = () => {
           </div>
         </div>
       )}
+
+      <ConfirmModal
+        isOpen={Boolean(projectToDelete)}
+        title="Delete project?"
+        message="Are you sure you want to delete this project?"
+        confirmText="Yes, delete"
+        isLoading={deleteLoading}
+        error={deleteError}
+        onConfirm={handleDeleteClient}
+        onCancel={() => {
+          setProjectToDelete(null);
+          setDeleteError("");
+        }}
+      />
     </div>
   );
 };
