@@ -676,7 +676,7 @@ const ActiveClients = () => {
                           {client.projectName}
                         </h4>
                         {(client.projectDescription || client.description) && (
-                          <p className="line-clamp-2 text-sm leading-6 text-slate-600">
+                          <p className="whitespace-pre-wrap break-words text-sm leading-6 text-slate-600">
                             {client.projectDescription || client.description}
                           </p>
                         )}
@@ -724,7 +724,7 @@ const ActiveClients = () => {
                                   )}
                                 </div>
                                 {(task.taskDescription || task.description) && (
-                                  <p className="line-clamp-3 text-xs leading-5 text-slate-600">
+                                  <p className="whitespace-pre-wrap break-words text-xs leading-5 text-slate-600">
                                     {task.taskDescription || task.description}
                                   </p>
                                 )}

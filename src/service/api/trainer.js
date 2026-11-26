@@ -27,3 +27,10 @@ export const getAdminTrainers = async () => {
   const response = await api.get("/admin/trainers");
   return response.data;
 };
+
+export const deleteTrainerCreatorTask = async (taskId) => {
+  const response = await api.delete(
+    `/trainer/content-creator-tasks/${taskId}`,
+  );
+  return response.data;
+};

@@ -22,6 +22,7 @@ import {
   FolderPlus as ProjectClientIcon,
   FileSpreadsheet,
   Video,
+  Megaphone,
 } from "lucide-react";
 import logo from "../assets/logo.png";
 
@@ -31,7 +32,9 @@ const Sidebar = ({ role: propRole }) => {
   const location = useLocation();
 
   const user = JSON.parse(localStorage.getItem("admin_user") || "{}");
-  const role = propRole || user?.role || "admin";
+  const role = (propRole || user?.role || "admin")
+    .toLowerCase()
+    .replace(/[\s_-]/g, "");
 
   useEffect(() => {
     const handleToggle = () => setIsOpen((prev) => !prev);
@@ -70,6 +73,16 @@ const Sidebar = ({ role: propRole }) => {
       icon: Video,
       path: "/content-creators",
     },
+    {
+      label: "Marketing Employees",
+      icon: Megaphone,
+      path: "/marketing-employees",
+    },
+    {
+      label: "Marketing Targets & Reviews",
+      icon: ClipboardCheck,
+      path: "/marketing",
+    },
     { label: "Salary & Attendance", icon: DollarSign, path: "/salary" },
     { label: "Upload Projects", icon: FolderPlus, path: "/projects" },
     {
@@ -78,6 +91,11 @@ const Sidebar = ({ role: propRole }) => {
       path: "/add-project-client",
     },
     { label: "Daily Tasks", icon: ListTodo, path: "/daily-tasks" },
+    {
+      label: "Work Task History",
+      icon: ClipboardList,
+      path: "/work-task-history",
+    },
     { label: "Active Clients", icon: UserCheck, path: "/active-clients" },
     {
       label: "Leave Approvals",
@@ -117,9 +135,9 @@ const Sidebar = ({ role: propRole }) => {
     { label: "Trainer Dashboard", icon: LayoutDashboard, path: "/tl" },
     { label: "HRMS", icon: CalendarRange, path: "/hrms" },
     {
-      label: "Content Creator Hub",
-      icon: Video,
-      path: "/tl/content-creators",
+      label: "Marketing Targets & Reviews",
+      icon: Megaphone,
+      path: "/marketing",
     },
     { label: "Attendance Logs", icon: CalendarCheck, path: "/tl/attendance" },
     { label: "Leave Approvals", icon: CalendarOff, path: "/tl/leaves" },
@@ -130,6 +148,16 @@ const Sidebar = ({ role: propRole }) => {
     },
     { label: "Assigned Projects", icon: FolderGit2, path: "/tl/projects" },
     { label: "Assign Tasks", icon: ClipboardList, path: "/tl/assign-tasks" },
+    {
+      label: "Assign Creator Tasks",
+      icon: Video,
+      path: "/tl/content-creator-tasks",
+    },
+    {
+      label: "Creator Video Reviews",
+      icon: ClipboardCheck,
+      path: "/tl/creator-videos",
+    },
     { label: "Employee Allocation", icon: Users2, path: "/tl/allocations" },
     { label: "Daily Tasks", icon: ListTodo, path: "/tl/daily-tasks" },
     {
@@ -139,26 +167,50 @@ const Sidebar = ({ role: propRole }) => {
     },
   ];
 
+  const contentCreatorNavItems = [
+    {
+      label: "Creator Dashboard",
+      icon: LayoutDashboard,
+      path: "/content-creator/dashboard",
+    },
+  ];
+
+  const marketingEmployeeNavItems = [
+    { label: "My Profile", icon: User, path: "/marketing/profile" },
+  ];
+
   const currentNavItems =
     role === "admin"
       ? adminNavItems
       : role === "hr"
         ? hrNavItems
-        : trainerNavItems;
+        : role === "contentcreator" || role === "creator"
+          ? contentCreatorNavItems
+          : role === "marketingemployee"
+            ? marketingEmployeeNavItems
+            : trainerNavItems;
 
   const roleLabel =
     role === "admin"
       ? "SUPER ADMIN"
       : role === "hr"
         ? "HR MANAGER"
-        : "TECHNICAL TRAINER";
+        : role === "contentcreator" || role === "creator"
+          ? "CONTENT CREATOR"
+          : role === "marketingemployee"
+            ? "MARKETING EMPLOYEE"
+          : "TECHNICAL TRAINER";
 
   const roleBadgeStyle =
     role === "admin"
       ? "bg-sky-50 text-sky-600 border-sky-100"
       : role === "hr"
         ? "bg-purple-50 text-purple-600 border-purple-100"
-        : "bg-emerald-50 text-emerald-600 border-emerald-100";
+        : role === "contentcreator" || role === "creator"
+          ? "bg-rose-50 text-rose-600 border-rose-100"
+          : role === "marketingemployee"
+            ? "bg-amber-50 text-amber-700 border-amber-100"
+          : "bg-emerald-50 text-emerald-600 border-emerald-100";
 
   const getActiveTabStyle = () => {
     if (role === "hr") {
@@ -166,6 +218,12 @@ const Sidebar = ({ role: propRole }) => {
     }
     if (role === "tl" || role === "trainer") {
       return "bg-emerald-600 text-white shadow-md shadow-emerald-600/20";
+    }
+    if (role === "contentcreator" || role === "creator") {
+      return "bg-rose-600 text-white shadow-md shadow-rose-600/20";
+    }
+    if (role === "marketingemployee") {
+      return "bg-amber-600 text-white shadow-md shadow-amber-600/20";
     }
     return "bg-sky-500 text-white shadow-md shadow-sky-500/25";
   };
