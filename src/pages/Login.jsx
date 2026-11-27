@@ -55,6 +55,18 @@ const Login = () => {
             navigate("/hr/punch-in");
           } else if (data.user?.role === "trainer") {
             navigate("/tl");
+          } else if (
+            data.user?.role === "meeting_coordinator" ||
+            data.user?.role === "meeting-coordinator" ||
+            data.user?.role === "meetingCoordinator"
+          ) {
+            navigate("/meeting-coordinator/approved-leads");
+          } else if (
+            data.user?.role === "lead_generator" ||
+            data.user?.role === "lead-generator" ||
+            data.user?.role === "leadGenerator"
+          ) {
+            navigate("/lead-generator/dashboard");
           } else {
             navigate("/admin");
           }

@@ -15,12 +15,14 @@ import Sidebar from "../../components/Sidebar";
 import Topbar from "../../components/Topbar";
 import ConfirmModal from "../../components/ConfirmModal";
 import {
+  createAdminMarketingTarget,
   createMarketingTarget,
   deleteMarketingTarget,
   getMarketingDashboard,
-  getMarketingEmployees,
+  getMarketingEmployeesWithTargets,
   getMarketingSubmissions,
   getMarketingTargets,
+  deleteMarketingSubmission,
   reviewMarketingSubmission,
   updateMarketingTarget,
 } from "../../service/api/marketing";
@@ -39,6 +41,22 @@ const getTargetId = (target) => target?._id || target?.id || "";
 const getSubmissionId = (submission) =>
   submission?._id || submission?.id || submission?.submissionId || "";
 
+const buildAssignedTargetRows = (employees, targetDetails) => {
+  const detailsById = new Map(
+    targetDetails.map((target) => [getTargetId(target), target]),
+  );
+  const rows = employees.flatMap((employee) =>
+    ["daily", "weekly", "monthly"].flatMap((periodType) =>
+      (employee.assignedTargets?.[periodType] || []).map((target) => ({
+        ...detailsById.get(getTargetId(target)),
+        ...target,
+        marketingEmployeeId: employee,
+      })),
+    ),
+  );
+  return rows.length ? rows : targetDetails;
+};
+
 const getLocalDate = () => {
   const date = new Date();
   const offset = date.getTimezoneOffset();
@@ -48,6 +66,15 @@ const getLocalDate = () => {
 const getEmployeeName = (value) => {
   if (value && typeof value === "object") return value.name || value.email || "—";
   return value || "—";
+};
+
+const getCurrentRole = () => {
+  try {
+    const user = JSON.parse(localStorage.getItem("admin_user") || "{}");
+    return String(user?.role || "").toLowerCase().replace(/[\s_-]/g, "");
+  } catch {
+    return "";
+  }
 };
 
 const validatePeriodStart = (periodType, periodStart) => {
@@ -64,6 +91,9 @@ const validatePeriodStart = (periodType, periodStart) => {
 };
 
 const MarketingManagement = () => {
+  const currentRole = getCurrentRole();
+  const canDeleteMarketingSubmissions =
+    currentRole === "trainer" || currentRole === "tl";
   const [stats, setStats] = useState(null);
   const [employees, setEmployees] = useState([]);
   const [targets, setTargets] = useState([]);
@@ -77,10 +107,14 @@ const MarketingManagement = () => {
   const [targetToDelete, setTargetToDelete] = useState(null);
   const [deletingTarget, setDeletingTarget] = useState(false);
   const [deleteTargetError, setDeleteTargetError] = useState("");
+  const [submissionToDelete, setSubmissionToDelete] = useState(null);
+  const [deletingSubmission, setDeletingSubmission] = useState(false);
+  const [deleteSubmissionError, setDeleteSubmissionError] = useState("");
   const [reviewingId, setReviewingId] = useState("");
   const [targetEmployeeFilter, setTargetEmployeeFilter] = useState("");
+  const [targetPeriodFilter, setTargetPeriodFilter] = useState("");
   const [submissionFilters, setSubmissionFilters] = useState({
-    status: "pending",
+    status: "",
     date: "",
     targetId: "",
   });
@@ -98,10 +132,10 @@ const MarketingManagement = () => {
   const loadOverview = useCallback(() => {
     return Promise.allSettled([
       getMarketingDashboard(),
-      getMarketingEmployees(),
+      getMarketingEmployeesWithTargets(currentRole),
       getMarketingTargets(targetEmployeeFilter),
     ]);
-  }, [targetEmployeeFilter]);
+  }, [currentRole, targetEmployeeFilter]);
 
   const applyOverview = useCallback((results) => {
     const errors = [];
@@ -119,7 +153,9 @@ const MarketingManagement = () => {
     }
 
     if (results[1].status === "fulfilled" && results[1].value?.success) {
-      setEmployees(getList(results[1].value, ["marketingEmployees"]));
+      setEmployees(
+        getList(results[1].value, ["employees", "marketingEmployees"]),
+      );
     } else {
       const error =
         results[1].status === "rejected" ? results[1].reason : null;
@@ -257,7 +293,10 @@ const MarketingManagement = () => {
 
     try {
       setSavingTarget(true);
-      const response = await createMarketingTarget({
+      const createTarget = currentRole === "admin"
+        ? createAdminMarketingTarget
+        : createMarketingTarget;
+      const response = await createTarget({
         ...targetForm,
         emailTarget,
         whatsappTarget,
@@ -410,6 +449,37 @@ const MarketingManagement = () => {
     }
   };
 
+  const handleDeleteSubmission = async () => {
+    const submissionId = getSubmissionId(submissionToDelete);
+    if (!submissionId) {
+      setDeleteSubmissionError("This submission does not have a valid ID.");
+      return;
+    }
+
+    try {
+      setDeletingSubmission(true);
+      setDeleteSubmissionError("");
+      const response = await deleteMarketingSubmission(submissionId);
+      if (!response?.success) {
+        throw new Error(
+          response?.message || "Failed to permanently delete submission.",
+        );
+      }
+
+      setSubmissionToDelete(null);
+      setSuccessMessage(response.message || "Marketing submission deleted.");
+      await reloadAfterChange();
+    } catch (error) {
+      setDeleteSubmissionError(
+        error.response?.data?.message ||
+          error.message ||
+          "Failed to permanently delete submission.",
+      );
+    } finally {
+      setDeletingSubmission(false);
+    }
+  };
+
   const formatDate = (value) => {
     if (!value) return "—";
     const date = new Date(value);
@@ -420,6 +490,16 @@ const MarketingManagement = () => {
       year: "numeric",
     });
   };
+
+  const visibleTargets = buildAssignedTargetRows(employees, targets).filter(
+    (target) => {
+      const employeeId = getEmployeeId(target.marketingEmployeeId);
+      return (
+        (!targetEmployeeFilter || employeeId === targetEmployeeFilter) &&
+        (!targetPeriodFilter || target.periodType === targetPeriodFilter)
+      );
+    },
+  );
 
   return (
     <div className="min-h-screen bg-slate-50 lg:flex">
@@ -498,7 +578,9 @@ const MarketingManagement = () => {
                   Assign a marketing target
                 </h2>
                 <p className="mt-1 text-xs text-slate-500">
-                  Set email and WhatsApp goals for a daily, weekly, or monthly period.
+                  {currentRole === "admin"
+                    ? "This target will be visible to all trainers."
+                    : "Set a target for your assigned marketing employee."}
                 </p>
               </div>
             </div>
@@ -622,8 +704,24 @@ const MarketingManagement = () => {
                   {employees.map((employee) => (
                     <option key={getEmployeeId(employee)} value={getEmployeeId(employee)}>
                       {employee.name}
+                      {Number.isFinite(employee.assignedTargets?.total)
+                        ? ` · ${employee.assignedTargets.total} targets`
+                        : ""}
                     </option>
                   ))}
+                </select>
+              </label>
+              <label className="flex items-center gap-2 text-xs font-semibold text-slate-600">
+                Period
+                <select
+                  value={targetPeriodFilter}
+                  onChange={(event) => setTargetPeriodFilter(event.target.value)}
+                  className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm capitalize outline-none focus:border-sky-500"
+                >
+                  <option value="">All periods</option>
+                  <option value="daily">Daily</option>
+                  <option value="weekly">Weekly</option>
+                  <option value="monthly">Monthly</option>
                 </select>
               </label>
             </div>
@@ -632,9 +730,11 @@ const MarketingManagement = () => {
                 <Loader2 className="h-4 w-4 animate-spin" />
                 Loading marketing data...
               </div>
-            ) : targets.length === 0 ? (
+            ) : visibleTargets.length === 0 ? (
               <p className="p-10 text-center text-sm text-slate-500">
-                No targets assigned yet.
+                {targetEmployeeFilter || targetPeriodFilter
+                  ? "No targets match these filters."
+                  : "No targets assigned yet."}
               </p>
             ) : (
               <div className="overflow-x-auto">
@@ -650,7 +750,7 @@ const MarketingManagement = () => {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {targets.map((target, index) => {
+                    {visibleTargets.map((target, index) => {
                       const employee =
                         target.marketingEmployeeId || target.marketingEmployee;
                       return (
@@ -668,6 +768,17 @@ const MarketingManagement = () => {
                             <p className="mt-1 text-xs text-slate-400">
                               {formatDate(target.periodStart)} – {formatDate(target.periodEnd)}
                             </p>
+                            <span
+                              className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                                target.assignmentScope === "all_trainers"
+                                  ? "bg-violet-50 text-violet-700"
+                                  : "bg-slate-100 text-slate-600"
+                              }`}
+                            >
+                              {target.assignmentScope === "all_trainers"
+                                ? "All trainers"
+                                : "Trainer target"}
+                            </span>
                           </td>
                           <td className="px-6 py-4 text-sm text-slate-600">
                             <span className="font-semibold">
@@ -837,9 +948,25 @@ const MarketingManagement = () => {
                             )}
                           </p>
                         </div>
-                        <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold capitalize text-slate-600">
-                          {status}
-                        </span>
+                        <div className="flex items-center gap-2">
+                          <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold capitalize text-slate-600">
+                            {status}
+                          </span>
+                          {canDeleteMarketingSubmissions && submissionId && (
+                            <button
+                              type="button"
+                              disabled={deletingSubmission}
+                              onClick={() => {
+                                setDeleteSubmissionError("");
+                                setSubmissionToDelete(submission);
+                              }}
+                              className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-60"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                              Delete
+                            </button>
+                          )}
+                        </div>
                       </div>
                       {content && (
                         <p className="whitespace-pre-wrap rounded-xl bg-slate-50 p-3 text-sm text-slate-700">
@@ -1061,6 +1188,21 @@ const MarketingManagement = () => {
           if (!deletingTarget) {
             setTargetToDelete(null);
             setDeleteTargetError("");
+          }
+        }}
+      />
+      <ConfirmModal
+        isOpen={Boolean(submissionToDelete)}
+        title="Permanently delete this marketing upload?"
+        message="You can delete only marketing tasks assigned to you. This permanently deletes the submission. If it was approved, it will also be removed from productivity totals. This action cannot be undone."
+        confirmText="Delete submission"
+        isLoading={deletingSubmission}
+        error={deleteSubmissionError}
+        onConfirm={handleDeleteSubmission}
+        onCancel={() => {
+          if (!deletingSubmission) {
+            setSubmissionToDelete(null);
+            setDeleteSubmissionError("");
           }
         }}
       />

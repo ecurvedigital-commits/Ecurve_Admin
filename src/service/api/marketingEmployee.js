@@ -29,3 +29,8 @@ export const updateMarketingEmployeeStatus = async (userId, isActive) => {
   );
   return response.data;
 };
+
+export const deleteMarketingEmployee = async (userId) => {
+  const response = await api.delete(`/admin/marketing-employees/${userId}`);
+  return response.data;
+};

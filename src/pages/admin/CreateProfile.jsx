@@ -17,6 +17,8 @@ import {
 import { createEmployee } from "../../service/api/emp";
 import { createHr } from "../../service/api/hr";
 import { createTrainer } from "../../service/api/trainer";
+import { createMeetingCoordinator } from "../../service/api/meetingCoordinator";
+import { createLeadGenerator } from "../../service/api/leadGenerator";
 import {
   getAdminUsers,
   deleteEmployee,
@@ -89,6 +91,12 @@ const CreateProfile = () => {
     } else if (role === "trainer") {
       dept = "Learning & Development";
       desig = "Senior Technical Trainer";
+    } else if (role === "meeting_coordinator") {
+      dept = "Operations";
+      desig = "Meeting Coordinator";
+    } else if (role === "lead_generator") {
+      dept = "Sales & Marketing";
+      desig = "Lead Generator";
     }
 
     setNewUser({
@@ -128,6 +136,10 @@ const CreateProfile = () => {
         data = await createHr(payload);
       } else if (newUser.role === "trainer") {
         data = await createTrainer(payload);
+      } else if (newUser.role === "meeting_coordinator") {
+        data = await createMeetingCoordinator(payload);
+      } else if (newUser.role === "lead_generator") {
+        data = await createLeadGenerator(payload);
       } else {
         data = await createEmployee(payload);
       }
@@ -415,19 +427,29 @@ const CreateProfile = () => {
                   <label className="font-semibold text-slate-700 block mb-1.5 uppercase">
                     Select Profile Role
                   </label>
-                  <div className="grid grid-cols-3 gap-2">
-                    {["employee", "hr", "trainer"].map((r) => (
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                    {[
+                      "employee",
+                      "hr",
+                      "trainer",
+                      "meeting_coordinator",
+                      "lead_generator",
+                    ].map((r) => (
                       <button
                         key={r}
                         type="button"
                         onClick={() => handleRoleChange(r)}
-                        className={`py-2 rounded-xl text-xs font-bold uppercase transition-all cursor-pointer border ${
+                        className={`min-w-0 whitespace-normal break-words py-2 rounded-xl text-xs font-bold uppercase leading-tight transition-all cursor-pointer border ${
                           newUser.role === r
                             ? "bg-sky-500 text-white border-sky-500 shadow-md shadow-sky-500/20"
                             : "bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100"
                         }`}
                       >
-                        {r}
+                        {r === "meeting_coordinator"
+                          ? "Meeting Coordinator"
+                          : r === "lead_generator"
+                            ? "Lead Generator"
+                          : r}
                       </button>
                     ))}
                   </div>
@@ -498,10 +520,11 @@ const CreateProfile = () => {
                   <div>
                     <label className="font-semibold text-slate-700 block mb-1">
                       Phone Number
+                      {newUser.role === "lead_generator" && " (Optional)"}
                     </label>
                     <input
                       type="text"
-                      required
+                      required={newUser.role !== "lead_generator"}
                       placeholder="9876543210"
                       value={newUser.phone}
                       onChange={(e) =>
@@ -516,10 +539,11 @@ const CreateProfile = () => {
                   <div>
                     <label className="font-semibold text-slate-700 block mb-1">
                       Designation
+                      {newUser.role === "lead_generator" && " (Optional)"}
                     </label>
                     <input
                       type="text"
-                      required
+                      required={newUser.role !== "lead_generator"}
                       placeholder="Frontend Developer"
                       value={newUser.designation}
                       onChange={(e) =>
@@ -531,10 +555,11 @@ const CreateProfile = () => {
                   <div>
                     <label className="font-semibold text-slate-700 block mb-1">
                       Department
+                      {newUser.role === "lead_generator" && " (Optional)"}
                     </label>
                     <input
                       type="text"
-                      required
+                      required={newUser.role !== "lead_generator"}
                       placeholder="Engineering"
                       value={newUser.department}
                       onChange={(e) =>
@@ -608,6 +633,11 @@ const CreateProfile = () => {
                     { label: "Employees", value: "employee" },
                     { label: "HR", value: "hr" },
                     { label: "Trainers", value: "trainer" },
+                    {
+                      label: "Meeting Coordinators",
+                      value: "meeting_coordinator",
+                    },
+                    { label: "Lead Generators", value: "lead_generator" },
                   ].map((filter) => (
                     <button
                       key={filter.value}

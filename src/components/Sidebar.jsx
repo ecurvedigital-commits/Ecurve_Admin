@@ -83,6 +83,11 @@ const Sidebar = ({ role: propRole }) => {
       icon: ClipboardCheck,
       path: "/marketing",
     },
+    {
+      label: "Lead Generators & Rates",
+      icon: UserSearch,
+      path: "/lead-generators",
+    },
     { label: "Salary & Attendance", icon: DollarSign, path: "/salary" },
     { label: "Upload Projects", icon: FolderPlus, path: "/projects" },
     {
@@ -158,6 +163,16 @@ const Sidebar = ({ role: propRole }) => {
       icon: ClipboardCheck,
       path: "/tl/creator-videos",
     },
+    {
+      label: "Meeting Coordinator Tasks",
+      icon: CalendarRange,
+      path: "/tl/meeting-coordinator-tasks",
+    },
+    {
+      label: "Lead Generators",
+      icon: UserSearch,
+      path: "/tl/lead-generators",
+    },
     { label: "Employee Allocation", icon: Users2, path: "/tl/allocations" },
     { label: "Daily Tasks", icon: ListTodo, path: "/tl/daily-tasks" },
     {
@@ -179,6 +194,22 @@ const Sidebar = ({ role: propRole }) => {
     { label: "My Profile", icon: User, path: "/marketing/profile" },
   ];
 
+  const leadGeneratorNavItems = [
+    {
+      label: "Lead Dashboard",
+      icon: LayoutDashboard,
+      path: "/lead-generator/dashboard",
+    },
+  ];
+
+  const meetingCoordinatorNavItems = [
+    {
+      label: "Approved Leads",
+      icon: ClipboardCheck,
+      path: "/meeting-coordinator/approved-leads",
+    },
+  ];
+
   const currentNavItems =
     role === "admin"
       ? adminNavItems
@@ -188,6 +219,10 @@ const Sidebar = ({ role: propRole }) => {
           ? contentCreatorNavItems
           : role === "marketingemployee"
             ? marketingEmployeeNavItems
+            : role === "leadgenerator"
+              ? leadGeneratorNavItems
+            : role === "meetingcoordinator"
+              ? meetingCoordinatorNavItems
             : trainerNavItems;
 
   const roleLabel =
@@ -199,6 +234,10 @@ const Sidebar = ({ role: propRole }) => {
           ? "CONTENT CREATOR"
           : role === "marketingemployee"
             ? "MARKETING EMPLOYEE"
+          : role === "meetingcoordinator"
+            ? "MEETING COORDINATOR"
+      : role === "leadgenerator"
+          ? "LEAD GENERATOR"
           : "TECHNICAL TRAINER";
 
   const roleBadgeStyle =

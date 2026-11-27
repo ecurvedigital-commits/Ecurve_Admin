@@ -4,12 +4,15 @@ import {
   CheckCircle2,
   Loader2,
   Megaphone,
+  Trash2,
   UserPlus,
 } from "lucide-react";
 import Sidebar from "../../components/Sidebar";
 import Topbar from "../../components/Topbar";
+import ConfirmModal from "../../components/ConfirmModal";
 import {
   createMarketingEmployee,
+  deleteMarketingEmployee,
   getMarketingEmployees,
   updateMarketingEmployeeStatus,
 } from "../../service/api/marketingEmployee";
@@ -42,6 +45,9 @@ const AdminMarketingEmployees = () => {
   const [listLoading, setListLoading] = useState(true);
   const [creating, setCreating] = useState(false);
   const [updatingEmployeeId, setUpdatingEmployeeId] = useState("");
+  const [employeeToDelete, setEmployeeToDelete] = useState(null);
+  const [deletingEmployee, setDeletingEmployee] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
 
@@ -162,6 +168,40 @@ const AdminMarketingEmployees = () => {
       );
     } finally {
       setUpdatingEmployeeId("");
+    }
+  };
+
+  const handleDeleteEmployee = async () => {
+    const userId = employeeToDelete?._id || employeeToDelete?.id;
+    if (!userId) {
+      setDeleteError("This employee does not have a valid ID.");
+      return;
+    }
+
+    try {
+      setDeletingEmployee(true);
+      setDeleteError("");
+      const response = await deleteMarketingEmployee(userId);
+      if (!response?.success) {
+        throw new Error(
+          response?.message || "Failed to deactivate marketing employee.",
+        );
+      }
+
+      setEmployeeToDelete(null);
+      setSuccessMessage(
+        response.message ||
+          "Marketing employee deactivated; attendance, targets, and submission history were retained.",
+      );
+      await fetchEmployees();
+    } catch (error) {
+      setDeleteError(
+        error.response?.data?.message ||
+          error.message ||
+          "Failed to deactivate marketing employee.",
+      );
+    } finally {
+      setDeletingEmployee(false);
     }
   };
 
@@ -407,7 +447,8 @@ const AdminMarketingEmployees = () => {
                           </span>
                         </td>
                         <td className="px-6 py-4">
-                          {employee.isActive === false && (
+                          <div className="flex items-center gap-2">
+                            {employee.isActive === false && (
                             <button
                               type="button"
                               disabled={
@@ -425,7 +466,27 @@ const AdminMarketingEmployees = () => {
                               )}
                               Reactivate
                             </button>
-                          )}
+                            )}
+                            {employee.isActive !== false && (
+                              <button
+                                type="button"
+                                disabled={
+                                  deletingEmployee &&
+                                  (employeeToDelete?._id || employeeToDelete?.id) ===
+                                    (employee._id || employee.id)
+                                }
+                                onClick={() => {
+                                  setDeleteError("");
+                                  setEmployeeToDelete(employee);
+                                }}
+                                aria-label={`Deactivate ${employee.name || "marketing employee"}`}
+                                className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-60"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                                Deactivate
+                              </button>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -436,6 +497,23 @@ const AdminMarketingEmployees = () => {
           </section>
         </main>
       </div>
+      <ConfirmModal
+        isOpen={Boolean(employeeToDelete)}
+        title="Deactivate marketing employee?"
+        message={`${
+          employeeToDelete?.name || "This account"
+        } will be deactivated and will no longer be able to log in. Attendance, targets, and submission history will be retained.`}
+        confirmText="Deactivate account"
+        isLoading={deletingEmployee}
+        error={deleteError}
+        onConfirm={handleDeleteEmployee}
+        onCancel={() => {
+          if (!deletingEmployee) {
+            setEmployeeToDelete(null);
+            setDeleteError("");
+          }
+        }}
+      />
     </div>
   );
 };

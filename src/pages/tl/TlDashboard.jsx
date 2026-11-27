@@ -12,11 +12,17 @@ import {
   AlertCircle,
   Video,
   ExternalLink,
+  Megaphone,
+  Target,
 } from "lucide-react";
 import {
   getTrainerDashboard,
   updateTaskStatus,
 } from "../../service/api/trainerService";
+import {
+  getMarketingSubmissions,
+  getMarketingEmployeesWithTargets,
+} from "../../service/api/marketing";
 
 const TlDashboard = () => {
   const navigate = useNavigate();
@@ -24,6 +30,14 @@ const TlDashboard = () => {
   const [loading, setLoading] = useState(true);
   const [dashboardError, setDashboardError] = useState("");
   const [updatingTaskId, setUpdatingTaskId] = useState(null);
+  const [marketingSubmissions, setMarketingSubmissions] = useState([]);
+  const [marketingSubmissionTotal, setMarketingSubmissionTotal] = useState(0);
+  const [marketingSubmissionsLoading, setMarketingSubmissionsLoading] =
+    useState(true);
+  const [marketingSubmissionsError, setMarketingSubmissionsError] = useState("");
+  const [marketingTargets, setMarketingTargets] = useState([]);
+  const [marketingTargetsLoading, setMarketingTargetsLoading] = useState(true);
+  const [marketingTargetsError, setMarketingTargetsError] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -51,6 +65,92 @@ const TlDashboard = () => {
     };
 
     fetchDashboard();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+
+    getMarketingEmployeesWithTargets("trainer")
+      .then((response) => {
+        if (!response?.success) {
+          throw new Error(
+            response?.message || "Failed to load marketing targets.",
+          );
+        }
+        if (!active) return;
+        const employees =
+          response.employees ||
+          response.data?.employees ||
+          (Array.isArray(response.data) ? response.data : []);
+        if (!Array.isArray(employees)) {
+          throw new Error("The marketing employee targets response was invalid.");
+        }
+        const list = employees.flatMap((employee) =>
+          ["daily", "weekly", "monthly"].flatMap((periodType) =>
+            (employee.assignedTargets?.[periodType] || []).map((target) => ({
+              ...target,
+              periodType: target.periodType || periodType,
+              marketingEmployeeId: employee,
+            })),
+          ),
+        );
+        setMarketingTargets(list);
+      })
+      .catch((error) => {
+        if (active) {
+          setMarketingTargetsError(
+            error.response?.data?.message ||
+              error.message ||
+              "Failed to load marketing targets.",
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setMarketingTargetsLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+
+    getMarketingSubmissions()
+      .then((response) => {
+        if (!response?.success) {
+          throw new Error(
+            response?.message || "Failed to load marketing submissions.",
+          );
+        }
+        if (!active) return;
+        const list =
+          response.submissions ||
+          response.data?.submissions ||
+          (Array.isArray(response.data) ? response.data : []);
+        if (!Array.isArray(list)) {
+          throw new Error("The marketing submissions response was invalid.");
+        }
+        setMarketingSubmissions(list);
+        setMarketingSubmissionTotal(response.total ?? list.length);
+      })
+      .catch((error) => {
+        if (active) {
+          setMarketingSubmissionsError(
+            error.response?.data?.message ||
+              error.message ||
+              "Failed to load marketing submissions.",
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setMarketingSubmissionsLoading(false);
+      });
+
     return () => {
       active = false;
     };
@@ -182,6 +282,210 @@ const TlDashboard = () => {
                   </div>
                 </div>
               </div>
+
+              <section className="space-y-4 rounded-3xl border border-slate-100 bg-white p-5 shadow-sm sm:p-6">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
+                      <Target className="h-4 w-4 text-violet-600" />
+                      Marketing targets
+                    </h3>
+                    <p className="mt-1 text-[11px] text-slate-500">
+                      Admin-wide and your assigned targets
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => navigate("/marketing")}
+                    className="flex items-center gap-1 text-xs font-bold text-violet-700 hover:text-violet-800"
+                  >
+                    Manage targets <ArrowRight className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+
+                {marketingTargetsLoading ? (
+                  <div className="flex items-center justify-center gap-2 rounded-2xl bg-slate-50 py-8 text-xs text-slate-500">
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Loading marketing targets...
+                  </div>
+                ) : marketingTargetsError ? (
+                  <p className="flex items-center gap-2 rounded-2xl border border-rose-100 bg-rose-50 p-4 text-xs font-medium text-rose-700">
+                    <AlertCircle className="h-4 w-4 shrink-0" />
+                    {marketingTargetsError}
+                  </p>
+                ) : marketingTargets.length === 0 ? (
+                  <p className="rounded-2xl bg-slate-50 py-8 text-center text-xs text-slate-400">
+                    No marketing targets assigned yet.
+                  </p>
+                ) : (
+                  <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                    {marketingTargets.slice(0, 6).map((target, index) => {
+                      const employee =
+                        target.marketingEmployeeId ||
+                        target.marketingEmployee ||
+                        {};
+                      const isAdminWide =
+                        target.assignmentScope === "all_trainers";
+                      return (
+                        <article
+                          key={target._id || target.id || index}
+                          className="rounded-2xl border border-slate-100 p-4"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <p className="truncate text-xs font-bold text-slate-900">
+                                {employee.name || employee.email || "Marketing employee"}
+                              </p>
+                              <p className="mt-1 text-[11px] capitalize text-slate-500">
+                                {target.periodType || "Period"} ·{" "}
+                                {formatDate(target.periodStart)} –{" "}
+                                {formatDate(target.periodEnd)}
+                              </p>
+                            </div>
+                            <span
+                              className={`shrink-0 rounded-full px-2 py-1 text-[9px] font-bold ${
+                                isAdminWide
+                                  ? "bg-violet-50 text-violet-700"
+                                  : "bg-slate-100 text-slate-600"
+                              }`}
+                            >
+                              {isAdminWide ? "All trainers" : "Your target"}
+                            </span>
+                          </div>
+                          <div className="mt-3 grid grid-cols-2 gap-2 text-[11px] text-slate-600">
+                            <p>
+                              Email{" "}
+                              <span className="font-bold text-slate-800">
+                                {target.approvedEmails ?? 0}/{target.emailTarget ?? 0}
+                              </span>
+                            </p>
+                            <p>
+                              WhatsApp{" "}
+                              <span className="font-bold text-slate-800">
+                                {target.approvedWhatsappMessages ?? 0}/
+                                {target.whatsappTarget ?? 0}
+                              </span>
+                            </p>
+                          </div>
+                          <p className="mt-2 text-[11px] font-semibold text-slate-700">
+                            Productivity: {target.productivityPercent ?? 0}%
+                          </p>
+                        </article>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
+
+              <section className="space-y-4 rounded-3xl border border-slate-100 bg-white p-5 shadow-sm sm:p-6">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
+                      <Megaphone className="h-4 w-4 text-sky-600" />
+                      Sales & Marketing uploads
+                    </h3>
+                    <p className="mt-1 text-[11px] text-slate-500">
+                      {marketingSubmissionTotal} employee submissions
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => navigate("/marketing")}
+                    className="flex items-center gap-1 text-xs font-bold text-sky-700 hover:text-sky-800"
+                  >
+                    Review all <ArrowRight className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+
+                {marketingSubmissionsLoading ? (
+                  <div className="flex items-center justify-center gap-2 rounded-2xl bg-slate-50 py-8 text-xs text-slate-500">
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Loading marketing uploads...
+                  </div>
+                ) : marketingSubmissionsError ? (
+                  <p className="flex items-center gap-2 rounded-2xl border border-rose-100 bg-rose-50 p-4 text-xs font-medium text-rose-700">
+                    <AlertCircle className="h-4 w-4 shrink-0" />
+                    {marketingSubmissionsError}
+                  </p>
+                ) : marketingSubmissions.length === 0 ? (
+                  <p className="rounded-2xl bg-slate-50 py-8 text-center text-xs text-slate-400">
+                    No marketing submissions found.
+                  </p>
+                ) : (
+                  <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                    {marketingSubmissions.slice(0, 6).map((submission, index) => {
+                      const employee =
+                        submission.marketingEmployeeId ||
+                        submission.marketingEmployee ||
+                        submission.employee ||
+                        {};
+                      const attachmentUrl =
+                        submission.attachmentUrl ||
+                        submission.proofUrl ||
+                        submission.imageUrl ||
+                        submission.fileUrl;
+                      const status =
+                        submission.reviewStatus || submission.status || "pending";
+                      const submissionId =
+                        submission._id ||
+                        submission.id ||
+                        submission.submissionId ||
+                        index;
+
+                      return (
+                        <article
+                          key={submissionId}
+                          className="overflow-hidden rounded-2xl border border-slate-100 bg-white"
+                        >
+                          {attachmentUrl && (
+                            <a
+                              href={attachmentUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="block bg-slate-50"
+                            >
+                              <img
+                                src={attachmentUrl}
+                                alt={`${employee.name || "Marketing employee"} submission proof`}
+                                className="h-40 w-full object-contain"
+                              />
+                            </a>
+                          )}
+                          <div className="space-y-2 p-4">
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <p className="truncate text-xs font-bold text-slate-900">
+                                  {employee.name || employee.email || "Marketing employee"}
+                                </p>
+                                <p className="mt-1 text-[11px] capitalize text-slate-500">
+                                  {submission.channel || "Marketing"} ·{" "}
+                                  {formatDate(
+                                    submission.workDate ||
+                                      submission.submittedAt ||
+                                      submission.createdAt,
+                                  )}
+                                </p>
+                              </div>
+                              <span className="shrink-0 rounded-full border border-amber-100 bg-amber-50 px-2 py-1 text-[9px] font-bold capitalize text-amber-700">
+                                {status}
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-slate-600">
+                              {submission.emailsSent ?? 0} emails ·{" "}
+                              {submission.whatsappMessagesSent ?? 0} WhatsApp
+                            </p>
+                            {submission.description && (
+                              <p className="line-clamp-2 text-[11px] text-slate-500">
+                                {submission.description}
+                              </p>
+                            )}
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
 
               <section className="space-y-4 rounded-3xl border border-slate-100 bg-white p-5 shadow-sm sm:p-6">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
