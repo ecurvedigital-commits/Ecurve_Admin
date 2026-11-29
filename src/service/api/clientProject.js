@@ -12,7 +12,28 @@ export const getClientProjects = async () => {
   return response.data;
 };
 
+export const getClientProject = async (id) => {
+  const response = await api.get(`/client-project/${encodeURIComponent(id)}`);
+  return response.data;
+};
+
+export const updateClientProject = async (id, data) => {
+  const response = await api.patch(
+    `/client-project/${encodeURIComponent(id)}`,
+    data,
+  );
+  return response.data;
+};
+
+export const updateClientProjectProgress = async (id, completionPercentage) => {
+  const response = await api.patch(
+    `/client-project/${encodeURIComponent(id)}/progress`,
+    { completionPercentage },
+  );
+  return response.data;
+};
+
 export const deleteClientProject = async (id) => {
-  const response = await api.delete(`/client-project/${id}`);
+  const response = await api.delete(`/client-project/${encodeURIComponent(id)}`);
   return response.data;
 };

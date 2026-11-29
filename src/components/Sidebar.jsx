@@ -19,7 +19,6 @@ import {
   ClipboardList,
   X,
   UserSearch,
-  FolderPlus as ProjectClientIcon,
   FileSpreadsheet,
   Video,
   Megaphone,
@@ -61,7 +60,18 @@ const Sidebar = ({ role: propRole }) => {
 
   const adminNavItems = [
     { label: "Admin Overview", icon: LayoutDashboard, path: "/dashboard" },
+    {
+      label: "Monthly Project Agenda",
+      icon: CalendarRange,
+      path: "/project-onboarding-agenda",
+    },
+    {
+      label: "Daily Project Task Report",
+      icon: ClipboardCheck,
+      path: "/client-project-daily-report",
+    },
     { label: "HRMS", icon: CalendarRange, path: "/hrms" },
+    { label: "Active Clients", icon: UserCheck, path: "/active-clients" },
     {
       label: "Live Attendance Logs",
       icon: CalendarCheck,
@@ -89,19 +99,11 @@ const Sidebar = ({ role: propRole }) => {
       path: "/lead-generators",
     },
     { label: "Salary & Attendance", icon: DollarSign, path: "/salary" },
-    { label: "Upload Projects", icon: FolderPlus, path: "/projects" },
-    {
-      label: "Add Project & Client",
-      icon: ProjectClientIcon,
-      path: "/add-project-client",
-    },
-    { label: "Daily Tasks", icon: ListTodo, path: "/daily-tasks" },
     {
       label: "Work Task History",
       icon: ClipboardList,
       path: "/work-task-history",
     },
-    { label: "Active Clients", icon: UserCheck, path: "/active-clients" },
     {
       label: "Leave Approvals",
       icon: CalendarOff,
@@ -138,6 +140,16 @@ const Sidebar = ({ role: propRole }) => {
 
   const trainerNavItems = [
     { label: "Trainer Dashboard", icon: LayoutDashboard, path: "/tl" },
+    {
+      label: "Monthly Project Agenda",
+      icon: CalendarRange,
+      path: "/tl/project-onboarding-agenda",
+    },
+    {
+      label: "Client & Project Directory",
+      icon: FolderPlus,
+      path: "/add-project-client",
+    },
     { label: "HRMS", icon: CalendarRange, path: "/hrms" },
     {
       label: "Marketing Targets & Reviews",
@@ -153,6 +165,16 @@ const Sidebar = ({ role: propRole }) => {
     },
     { label: "Assigned Projects", icon: FolderGit2, path: "/tl/projects" },
     { label: "Assign Tasks", icon: ClipboardList, path: "/tl/assign-tasks" },
+    {
+      label: "Daily Project Task Report",
+      icon: ClipboardCheck,
+      path: "/tl/client-project-daily-report",
+    },
+    {
+      label: "Employee Task Activity",
+      icon: ClipboardCheck,
+      path: "/tl/employee-task-activity",
+    },
     {
       label: "Assign Creator Tasks",
       icon: Video,
@@ -194,6 +216,14 @@ const Sidebar = ({ role: propRole }) => {
     { label: "My Profile", icon: User, path: "/marketing/profile" },
   ];
 
+  const employeeNavItems = [
+    {
+      label: "My Client Projects",
+      icon: FolderGit2,
+      path: "/employee/projects",
+    },
+  ];
+
   const leadGeneratorNavItems = [
     {
       label: "Lead Dashboard",
@@ -219,6 +249,8 @@ const Sidebar = ({ role: propRole }) => {
           ? contentCreatorNavItems
           : role === "marketingemployee"
             ? marketingEmployeeNavItems
+            : role === "employee"
+              ? employeeNavItems
             : role === "leadgenerator"
               ? leadGeneratorNavItems
             : role === "meetingcoordinator"
@@ -234,6 +266,8 @@ const Sidebar = ({ role: propRole }) => {
           ? "CONTENT CREATOR"
           : role === "marketingemployee"
             ? "MARKETING EMPLOYEE"
+            : role === "employee"
+              ? "EMPLOYEE"
           : role === "meetingcoordinator"
             ? "MEETING COORDINATOR"
       : role === "leadgenerator"
@@ -245,6 +279,8 @@ const Sidebar = ({ role: propRole }) => {
       ? "bg-sky-50 text-sky-600 border-sky-100"
       : role === "hr"
         ? "bg-purple-50 text-purple-600 border-purple-100"
+        : role === "employee"
+          ? "bg-indigo-50 text-indigo-600 border-indigo-100"
         : role === "contentcreator" || role === "creator"
           ? "bg-rose-50 text-rose-600 border-rose-100"
           : role === "marketingemployee"

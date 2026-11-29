@@ -2,8 +2,11 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import Login from "./pages/Login.jsx";
 
 import AdminDashboard from "./pages/admin/AdminDashboard";
+import DailyProjectTaskReport from "./pages/ClientProjectTaskDailyReport.jsx";
+import ProjectOnboardingAgenda from "./pages/ProjectOnboardingAgenda.jsx";
 import AttendanceMonitoring from "./pages/admin/AttendanceMonitoring";
 import CreateProfile from "./pages/admin/CreateProfile";
+import AdminClientPromises from "./pages/admin/AdminClientPromises.jsx";
 import SalaryManagement from "./pages/admin/SalaryManagement";
 import ProjectManagement from "./pages/admin/ProjectManagement";
 import AddProjectClient from "./pages/admin/AddProjectClient.jsx";
@@ -29,6 +32,7 @@ import TlDashboard from "./pages/tl/TlDashboard.jsx";
 import TlAttendance from "./pages/tl/TlAttendance.jsx";
 import TlLeaves from "./pages/tl/TlLeaves.jsx";
 import TlProjects from "./pages/tl/TlProjects.jsx";
+import TlEmployeeTaskActivity from "./pages/tl/TlEmployeeTaskActivity.jsx";
 import TlAllocations from "./pages/tl/TlAllocations.jsx";
 import TlAssignTasks from "./pages/tl/TlAssignTasks.jsx";
 import TlAssignCreatorTasks from "./pages/tl/TlAssignCreatorTasks.jsx";
@@ -42,6 +46,7 @@ import MeetingCoordinatorDashboard from "./pages/meeting-coordinator/MeetingCoor
 import DailyTasks from "./pages/DailyTasks.jsx";
 import Hrms from "./pages/Hrms/Hrms.jsx";
 import ContentCreatorDashboard from "./pages/content-creator/ContentCreatorDashboard.jsx";
+import EmployeeClientProjects from "./pages/employee/EmployeeClientProjects.jsx";
 
 const getToken = () => {
   return localStorage.getItem("admin_token") || localStorage.getItem("token");
@@ -65,6 +70,7 @@ const getRolePath = (role = "") => {
     return "/content-creator/dashboard";
   }
   if (r === "marketingemployee") return "/marketing/profile";
+  if (r === "employee") return "/employee/projects";
   return "/dashboard";
 };
 
@@ -135,6 +141,30 @@ function App() {
           }
         />
         <Route
+          path="/client-project-daily-report"
+          element={
+            <ProtectedRoute allowedRoles={["admin"]}>
+              <DailyProjectTaskReport role="admin" />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/project-onboarding-agenda"
+          element={
+            <ProtectedRoute allowedRoles={["admin"]}>
+              <ProjectOnboardingAgenda role="admin" />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/client-promises"
+          element={
+            <ProtectedRoute allowedRoles={["admin"]}>
+              <AdminClientPromises />
+            </ProtectedRoute>
+          }
+        />
+        <Route
           path="/hrms"
           element={
             <ProtectedRoute allowedRoles={["admin", "trainer", "tl"]}>
@@ -201,6 +231,14 @@ function App() {
           }
         />
         <Route
+          path="/employee/projects"
+          element={
+            <ProtectedRoute allowedRoles={["employee"]}>
+              <EmployeeClientProjects />
+            </ProtectedRoute>
+          }
+        />
+        <Route
           path="/work-task-history"
           element={
             <ProtectedRoute allowedRoles={["admin"]}>
@@ -261,7 +299,7 @@ function App() {
         <Route
           path="/add-project-client"
           element={
-            <ProtectedRoute allowedRoles={["admin"]}>
+            <ProtectedRoute allowedRoles={["admin", "trainer", "tl"]}>
               <AddProjectClient />
             </ProtectedRoute>
           }
@@ -397,6 +435,22 @@ function App() {
           }
         />
         <Route
+          path="/tl/client-project-daily-report"
+          element={
+            <ProtectedRoute allowedRoles={["trainer", "tl"]}>
+              <DailyProjectTaskReport role="trainer" />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/tl/project-onboarding-agenda"
+          element={
+            <ProtectedRoute allowedRoles={["trainer", "tl"]}>
+              <ProjectOnboardingAgenda role="trainer" />
+            </ProtectedRoute>
+          }
+        />
+        <Route
           path="/tl/attendance"
           element={
             <ProtectedRoute allowedRoles={["trainer", "tl", "admin"]}>
@@ -417,6 +471,14 @@ function App() {
           element={
             <ProtectedRoute allowedRoles={["trainer", "tl", "admin"]}>
               <TlProjects />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/tl/employee-task-activity"
+          element={
+            <ProtectedRoute allowedRoles={["trainer", "tl", "admin"]}>
+              <TlEmployeeTaskActivity />
             </ProtectedRoute>
           }
         />

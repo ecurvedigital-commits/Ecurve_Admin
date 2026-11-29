@@ -22,3 +22,8 @@ export const createEmployee = async (data) => {
 
   return response.data;
 };
+
+export const getEmployeeClientProjects = async () => {
+  const response = await api.get("/employee/client-projects");
+  return response.data;
+};

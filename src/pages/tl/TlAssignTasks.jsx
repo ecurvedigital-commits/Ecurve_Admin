@@ -10,6 +10,7 @@ import {
   UserPlus,
 } from "lucide-react";
 import {
+  createTrainerTask,
   getAssignedTasks,
   updateTaskStatus,
   getTrainerEmployees,
@@ -25,6 +26,13 @@ const TlAssignTasks = () => {
   const [assigningId, setAssigningId] = useState(null);
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
+  const [creatingTask, setCreatingTask] = useState(false);
+  const [newTask, setNewTask] = useState({
+    title: "",
+    description: "",
+    priority: "normal",
+    employeeId: "",
+  });
 
   useEffect(() => {
     let active = true;
@@ -94,7 +102,19 @@ const TlAssignTasks = () => {
     const assignedEmployee = getTaskEmployee(task);
     return typeof assignedEmployee === "string"
       ? assignedEmployee
-      : assignedEmployee?._id || "";
+      : assignedEmployee?._id || assignedEmployee?.id || "";
+  };
+
+  const getTaskEmployeeName = (task) => {
+    const assignedEmployee = getTaskEmployee(task);
+    if (typeof assignedEmployee === "object" && assignedEmployee?.name) {
+      return assignedEmployee.name;
+    }
+
+    const employee = employees.find(
+      (item) => item._id === getTaskEmployeeId(task),
+    );
+    return employee?.name || employee?.email || "Unassigned";
   };
 
   const handleAssignEmployee = async (task) => {
@@ -136,6 +156,62 @@ const TlAssignTasks = () => {
     }
   };
 
+  const handleCreateTask = async (event) => {
+    event.preventDefault();
+    const payload = {
+      title: newTask.title.trim(),
+      description: newTask.description.trim(),
+      priority: newTask.priority,
+      employeeId: newTask.employeeId,
+    };
+
+    if (!payload.title || !payload.employeeId) {
+      setErrorMessage("Task title and employee are required.");
+      return;
+    }
+
+    setErrorMessage("");
+    setSuccessMessage("");
+    setCreatingTask(true);
+    try {
+      const response = await createTrainerTask(payload);
+      if (!response?.success) {
+        throw new Error(response?.message || "Failed to create and assign task.");
+      }
+
+      const createdTask =
+        response.task || response.data?.task || response.data;
+      if (createdTask?._id || createdTask?.id) {
+        setTasks((previous) => [createdTask, ...previous]);
+      } else {
+        const refreshedTasks = await getAssignedTasks();
+        if (!refreshedTasks?.success) {
+          setErrorMessage(
+            "Task was created, but the task list could not be refreshed.",
+          );
+        } else {
+          setTasks(refreshedTasks.tasks || []);
+        }
+      }
+
+      setNewTask({
+        title: "",
+        description: "",
+        priority: "normal",
+        employeeId: "",
+      });
+      setSuccessMessage(response.message || "Task created and assigned.");
+    } catch (error) {
+      setErrorMessage(
+        error.response?.data?.message ||
+          error.message ||
+          "Failed to create and assign task.",
+      );
+    } finally {
+      setCreatingTask(false);
+    }
+  };
+
   const getPriorityStyle = (priority = "normal") => {
     switch (priority.toLowerCase()) {
       case "high":
@@ -170,6 +246,76 @@ const TlAssignTasks = () => {
               Assign Your Tasks to Employees
             </h3>
 
+            <form
+              onSubmit={handleCreateTask}
+              className="mb-6 grid gap-3 rounded-2xl border border-emerald-100 bg-emerald-50/40 p-4 sm:grid-cols-2"
+            >
+              <h4 className="text-xs font-bold text-slate-800 sm:col-span-2">
+                Create and assign a new task
+              </h4>
+              <input
+                type="text"
+                required
+                value={newTask.title}
+                onChange={(event) =>
+                  setNewTask({ ...newTask, title: event.target.value })
+                }
+                placeholder="Task title"
+                className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs outline-none focus:border-emerald-500"
+              />
+              <select
+                required
+                value={newTask.employeeId}
+                onChange={(event) =>
+                  setNewTask({ ...newTask, employeeId: event.target.value })
+                }
+                disabled={employees.length === 0}
+                className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs outline-none focus:border-emerald-500 disabled:opacity-60"
+              >
+                <option value="">Select employee</option>
+                {employees.map((employee) => (
+                  <option key={employee._id} value={employee._id}>
+                    {employee.name}
+                    {employee.designation ? ` (${employee.designation})` : ""}
+                  </option>
+                ))}
+              </select>
+              <textarea
+                rows={2}
+                value={newTask.description}
+                onChange={(event) =>
+                  setNewTask({ ...newTask, description: event.target.value })
+                }
+                placeholder="Task description (optional)"
+                className="resize-y rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs outline-none focus:border-emerald-500"
+              />
+              <div className="flex gap-2">
+                <select
+                  value={newTask.priority}
+                  onChange={(event) =>
+                    setNewTask({ ...newTask, priority: event.target.value })
+                  }
+                  className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs outline-none focus:border-emerald-500"
+                >
+                  <option value="normal">Normal priority</option>
+                  <option value="high">High priority</option>
+                  <option value="urgent">Urgent priority</option>
+                </select>
+                <button
+                  type="submit"
+                  disabled={creatingTask || employees.length === 0}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {creatingTask ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <UserPlus className="h-3.5 w-3.5" />
+                  )}
+                  Create & assign
+                </button>
+              </div>
+            </form>
+
             {loading ? (
               <div className="py-16 flex justify-center items-center gap-2 text-slate-400 text-xs">
                 <Loader2 className="h-5 w-5 animate-spin text-emerald-600" />
@@ -202,6 +348,9 @@ const TlAssignTasks = () => {
                       <p className="text-slate-500">{task.description}</p>
                       <p className="text-[10px] text-slate-400">
                         Assigned by: {task.assignedBy?.name || "Super Admin"}
+                      </p>
+                      <p className="text-[10px] font-semibold text-slate-600">
+                        Assigned to: {getTaskEmployeeName(task)}
                       </p>
                     </div>
 

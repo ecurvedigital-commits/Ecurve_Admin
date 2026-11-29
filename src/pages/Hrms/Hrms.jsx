@@ -14,6 +14,8 @@ import {
   Loader2,
   LogIn,
   LogOut,
+  Save,
+  X,
 } from "lucide-react";
 import Sidebar from "../../components/Sidebar";
 import {
@@ -21,6 +23,11 @@ import {
   getHrmsMonthlyReport,
   getHrmsYearlyReport,
 } from "../../service/api/hrms";
+import {
+  correctTrainerAttendance,
+  getAttendanceRecords,
+  getTrainerAttendanceEmployees,
+} from "../../service/api/attendance";
 
 const MONTHS = [
   "January",
@@ -36,6 +43,68 @@ const MONTHS = [
   "November",
   "December",
 ];
+
+const getEmployeeRows = (response, excludeTrainer = false) => {
+  const rows = [
+    Array.isArray(response) ? response : null,
+    response?.employees,
+    response?.users,
+    response?.data?.employees,
+    response?.data?.users,
+    response?.data?.results,
+    response?.data,
+  ].find(Array.isArray);
+  const trainer = response?.trainer || response?.data?.trainer;
+  const trainerId = trainer?._id || trainer?.id;
+  const uniqueEmployees = new Map();
+
+  [...(rows || [])].forEach((person) => {
+    const employee = person?.user || person?.employee || person;
+    const id = employee?._id || employee?.id;
+    const role = String(employee?.role || "").toLowerCase();
+    if (
+      !id ||
+      String(id) === String(trainerId || "") ||
+      (excludeTrainer && (role === "trainer" || role === "tl"))
+    ) {
+      return;
+    }
+    uniqueEmployees.set(String(id), {
+      ...employee,
+      _id: employee._id || employee.id,
+    });
+  });
+
+  return Array.from(uniqueEmployees.values());
+};
+
+const getAttendanceRows = (response) => {
+  if (Array.isArray(response?.data)) return response.data;
+  if (Array.isArray(response?.records)) return response.records;
+  if (Array.isArray(response?.data?.records)) return response.data.records;
+  return [];
+};
+
+const toTimeInput = (timestamp, time) => {
+  if (timestamp) {
+    const parsed = new Date(timestamp);
+    if (!Number.isNaN(parsed.getTime())) {
+      return `${String(parsed.getHours()).padStart(2, "0")}:${String(
+        parsed.getMinutes(),
+      ).padStart(2, "0")}`;
+    }
+  }
+
+  const matchedTime = String(time || "").match(
+    /^(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?$/i,
+  );
+  if (!matchedTime) return "";
+  let hours = Number(matchedTime[1]);
+  const meridiem = matchedTime[3]?.toUpperCase();
+  if (meridiem === "PM" && hours < 12) hours += 12;
+  if (meridiem === "AM" && hours === 12) hours = 0;
+  return `${String(hours).padStart(2, "0")}:${matchedTime[2]}`;
+};
 
 const Hrms = () => {
   const [employees, setEmployees] = useState([]);
@@ -64,11 +133,22 @@ const Hrms = () => {
     firstDayIndex: 0,
   });
   const [loadingEmployees, setLoadingEmployees] = useState(true);
+  const [employeesError, setEmployeesError] = useState("");
   const [loadingReport, setLoadingReport] = useState(false);
   const [reportMode, setReportMode] = useState("monthly");
   const [yearlyData, setYearlyData] = useState(null);
   const [loadingYearlyReport, setLoadingYearlyReport] = useState(false);
   const [yearlyReportError, setYearlyReportError] = useState("");
+  const [correctionDay, setCorrectionDay] = useState(null);
+  const [correctionRecord, setCorrectionRecord] = useState(null);
+  const [correctionForm, setCorrectionForm] = useState({
+    punchInTime: "",
+    punchOutTime: "",
+  });
+  const [loadingCorrection, setLoadingCorrection] = useState(false);
+  const [savingCorrection, setSavingCorrection] = useState(false);
+  const [correctionError, setCorrectionError] = useState("");
+  const [correctionNotice, setCorrectionNotice] = useState("");
   const dropdownRef = useRef(null);
 
   const year = currentDate.getFullYear();
@@ -89,15 +169,56 @@ const Hrms = () => {
   };
 
   const fetchEmployees = async () => {
+    let response;
+    let requestError;
     try {
       setLoadingEmployees(true);
-      const res = await getHrmsEmployees();
-      if (res.success && res.data && res.data.length > 0) {
-        setEmployees(res.data);
-        setSelectedEmp(res.data[0]);
+      setEmployeesError("");
+
+      try {
+        response = await getHrmsEmployees();
+      } catch (error) {
+        requestError = error;
+      }
+
+      let employeeRows =
+        response?.success === false ? [] : getEmployeeRows(response);
+      if (employeeRows.length === 0) {
+        try {
+          response = await getTrainerAttendanceEmployees();
+          employeeRows =
+            response?.success === false
+              ? []
+              : getEmployeeRows(response, true);
+        } catch (error) {
+          requestError = error;
+        }
+      }
+
+      if (employeeRows.length > 0) {
+        setEmployees(employeeRows);
+        setSelectedEmp((current) =>
+          employeeRows.find((employee) => employee._id === current?._id) ||
+          employeeRows[0],
+        );
+      } else {
+        setEmployees([]);
+        setSelectedEmp(null);
+        setEmployeesError(
+          response?.message ||
+            requestError?.response?.data?.message ||
+            requestError?.message ||
+            "No employees were returned for this account.",
+        );
       }
     } catch (error) {
-      console.error(error);
+      setEmployees([]);
+      setSelectedEmp(null);
+      setEmployeesError(
+        error.response?.data?.message ||
+          error.message ||
+          "Unable to load employees.",
+      );
     } finally {
       setLoadingEmployees(false);
     }
@@ -150,6 +271,109 @@ const Hrms = () => {
       setLoadingReport(false);
     }
   }, [selectedEmp, month, year]);
+
+  const handleOpenCorrection = async (dayNum) => {
+    if (!selectedEmp?._id) return;
+
+    setCorrectionDay(dayNum);
+    setCorrectionRecord(null);
+    setCorrectionForm({ punchInTime: "", punchOutTime: "" });
+    setCorrectionError("");
+    setCorrectionNotice("");
+    setLoadingCorrection(true);
+
+    try {
+      const response = await getAttendanceRecords({
+        view: "daily",
+        date: String(dayNum),
+        month: MONTHS[month],
+        year,
+        userId: selectedEmp._id,
+      });
+      if (response?.success === false) {
+        throw new Error(response.message || "Unable to load attendance record.");
+      }
+
+      const rows = getAttendanceRows(response);
+      const matchingRecord =
+        rows.find((row) => {
+          const userId =
+            typeof row.userId === "object" ? row.userId?._id : row.userId;
+          return String(userId || "") === String(selectedEmp._id);
+        }) || (rows.length === 1 ? rows[0] : null);
+
+      if (!matchingRecord?._id) {
+        setCorrectionError(
+          "No attendance record exists for this employee and date. Only existing records can be corrected.",
+        );
+        return;
+      }
+
+      setCorrectionRecord(matchingRecord);
+      setCorrectionForm({
+        punchInTime: toTimeInput(
+          matchingRecord.punchInTime,
+          matchingRecord.time || matchingRecord.inTime,
+        ),
+        punchOutTime: toTimeInput(
+          matchingRecord.punchOutTime,
+          matchingRecord.punchOutFormattedTime || matchingRecord.outTime,
+        ),
+      });
+    } catch (error) {
+      setCorrectionError(
+        error.response?.data?.message ||
+          error.message ||
+          "Unable to load attendance record.",
+      );
+    } finally {
+      setLoadingCorrection(false);
+    }
+  };
+
+  const handleSaveCorrection = async (event) => {
+    event.preventDefault();
+    if (!correctionRecord?._id || !correctionForm.punchInTime) {
+      setCorrectionError("Punch-in date and time are required.");
+      return;
+    }
+
+    setSavingCorrection(true);
+    setCorrectionError("");
+    try {
+      const date = `${year}-${String(month + 1).padStart(2, "0")}-${String(
+        correctionDay,
+      ).padStart(2, "0")}`;
+      const response = await correctTrainerAttendance(correctionRecord._id, {
+        punchInTime: new Date(
+          `${date}T${correctionForm.punchInTime}`,
+        ).toISOString(),
+        punchOutTime: correctionForm.punchOutTime
+          ? new Date(
+              `${date}T${correctionForm.punchOutTime}`,
+            ).toISOString()
+          : null,
+      });
+      if (response?.success === false) {
+        throw new Error(response.message || "Unable to correct attendance.");
+      }
+
+      setCorrectionDay(null);
+      setCorrectionRecord(null);
+      setCorrectionNotice(
+        response?.message || "Attendance corrected successfully.",
+      );
+      await fetchMonthlyReport();
+    } catch (error) {
+      setCorrectionError(
+        error.response?.data?.message ||
+          error.message ||
+          "Unable to correct attendance.",
+      );
+    } finally {
+      setSavingCorrection(false);
+    }
+  };
 
   useEffect(() => {
     fetchMonthlyReport();
@@ -433,6 +657,15 @@ const Hrms = () => {
             </div>
           </div>
 
+          {employeesError && (
+            <p
+              role="alert"
+              className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700"
+            >
+              {employeesError}
+            </p>
+          )}
+
           {reportMode === "monthly" ? (
             <>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -529,6 +762,12 @@ const Hrms = () => {
           </div>
 
           <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 space-y-4 relative min-h-[460px]">
+            {correctionNotice && (
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-700">
+                {correctionNotice}
+              </div>
+            )}
+
             {loadingReport && (
               <div className="absolute inset-0 bg-white/70 backdrop-blur-2xs flex items-center justify-center z-20 rounded-2xl">
                 <div className="flex flex-col items-center gap-2">
@@ -613,12 +852,18 @@ const Hrms = () => {
                 const isSunday = (metaData.firstDayIndex + idx) % 7 === 0;
 
                 return (
-                  <div
+                  <button
+                    type="button"
                     key={`day-${dayNum}`}
+                    onClick={() => handleOpenCorrection(dayNum)}
+                    disabled={!selectedEmp?._id}
+                    title={`Click to correct ${selectedEmp?.name || "employee"}'s attendance for ${dayNum} ${MONTHS[month]} ${year}`}
                     className={`min-h-[96px] p-2 rounded-xl border flex flex-col justify-between transition-all ${
                       isSunday
                         ? "bg-slate-50/70 border-slate-200"
                         : "bg-white border-slate-200/80 hover:border-sky-300 hover:shadow-xs"
+                    } w-full text-left cursor-pointer focus:outline-none focus:ring-2 focus:ring-sky-400 disabled:cursor-not-allowed disabled:opacity-60 ${
+                      !isSunday ? "hover:bg-sky-50/30" : ""
                     }`}
                   >
                     <div className="flex items-center justify-between">
@@ -667,7 +912,7 @@ const Hrms = () => {
                           : "0h"}
                       </span>
                     </div>
-                  </div>
+                  </button>
                 );
               })}
             </div>
@@ -883,6 +1128,130 @@ const Hrms = () => {
             )}
           </div>
       </main>
+      {correctionDay !== null && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-[2px]">
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="attendance-correction-title"
+            className="w-full max-w-lg overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
+          >
+            <div className="flex items-start justify-between border-b border-slate-100 px-5 py-4">
+              <div>
+                <h2
+                  id="attendance-correction-title"
+                  className="text-base font-bold text-slate-900"
+                >
+                  Correct Attendance
+                </h2>
+                <p className="mt-1 text-xs text-slate-500">
+                  {selectedEmp?.name} · {correctionDay} {MONTHS[month]} {year}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setCorrectionDay(null);
+                  setCorrectionError("");
+                }}
+                aria-label="Close attendance correction"
+                className="rounded-lg p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {loadingCorrection ? (
+              <div className="flex flex-col items-center gap-2 px-5 py-12 text-sm text-slate-500">
+                <Loader2 className="h-6 w-6 animate-spin text-sky-600" />
+                Loading attendance for this date...
+              </div>
+            ) : (
+              <form onSubmit={handleSaveCorrection} className="space-y-5 p-5">
+                {correctionError && (
+                  <div
+                    role="alert"
+                    className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs text-rose-700"
+                  >
+                    {correctionError}
+                  </div>
+                )}
+
+                {correctionRecord && (
+                  <>
+                    <p className="rounded-xl bg-sky-50 px-3 py-2.5 text-xs text-sky-800">
+                      Set the times for this date. Leaving punch-out blank
+                      clears the punch-out time.
+                    </p>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <label className="space-y-1.5">
+                        <span className="block text-xs font-semibold text-slate-700">
+                          Punch-in time
+                        </span>
+                        <input
+                          type="time"
+                          required
+                          value={correctionForm.punchInTime}
+                          onChange={(event) =>
+                            setCorrectionForm((current) => ({
+                              ...current,
+                              punchInTime: event.target.value,
+                            }))
+                          }
+                          className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-100"
+                        />
+                      </label>
+                      <label className="space-y-1.5">
+                        <span className="block text-xs font-semibold text-slate-700">
+                          Punch-out time
+                        </span>
+                        <input
+                          type="time"
+                          value={correctionForm.punchOutTime}
+                          onChange={(event) =>
+                            setCorrectionForm((current) => ({
+                              ...current,
+                              punchOutTime: event.target.value,
+                            }))
+                          }
+                          className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-100"
+                        />
+                      </label>
+                    </div>
+                  </>
+                )}
+
+                <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCorrectionDay(null);
+                      setCorrectionError("");
+                    }}
+                    className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-50"
+                  >
+                    Cancel
+                  </button>
+                  {correctionRecord && (
+                    <button
+                      type="submit"
+                      disabled={savingCorrection || !correctionForm.punchInTime}
+                      className="inline-flex items-center gap-2 rounded-xl bg-sky-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      {savingCorrection ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Save className="h-3.5 w-3.5" />
+                      )}
+                      Save correction
+                    </button>
+                  )}
+                </div>
+              </form>
+            )}
+          </section>
+        </div>
+      )}
     </div>
   );
 };

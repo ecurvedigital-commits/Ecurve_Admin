@@ -1,711 +1,512 @@
-import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import {
+  Activity,
+  AlertCircle,
+  Loader2,
+  Users,
+} from "lucide-react";
 import Sidebar from "../../components/Sidebar";
 import Topbar from "../../components/Topbar";
 import {
-  FolderGit2,
-  CheckCircle2,
-  Clock,
-  ArrowRight,
-  Loader2,
-  Calendar,
-  AlertCircle,
-  Video,
-  ExternalLink,
-  Megaphone,
-  Target,
-} from "lucide-react";
-import {
-  getTrainerDashboard,
-  updateTaskStatus,
+  getTrainerEmployeeProjectUploadProductivity,
+  getTrainerProjectUploadProductivityEmployees,
 } from "../../service/api/trainerService";
-import {
-  getMarketingSubmissions,
-  getMarketingEmployeesWithTargets,
-} from "../../service/api/marketing";
+import ProjectOnboardingDashboardSummary from "../../components/ProjectOnboardingSummary";
+import AbsentTodaySummary from "../../components/AbsentTodaySummary";
+
+const getEmployeeRows = (response) =>
+  [
+    response?.employees,
+    response?.data?.employees,
+    response?.data,
+  ].find(Array.isArray) || [];
+
+const getMetricsSource = (response) =>
+  response?.productivity ||
+  response?.metrics ||
+  response?.stats ||
+  response?.data?.productivity ||
+  response?.data?.metrics ||
+  response?.data?.stats ||
+  response?.data ||
+  response;
+
+const getPeriodMetrics = (response, period) => {
+  const metrics = getMetricsSource(response);
+  const aliases = {
+    daily: [
+      "daily",
+      "dailyMetrics",
+      "dailyProductivity",
+      "dailyUploads",
+      "dailyUploadCount",
+      "today",
+      "todayMetrics",
+    ],
+    weekly: [
+      "weekly",
+      "weeklyMetrics",
+      "weeklyProductivity",
+      "weeklyUploads",
+      "weeklyUploadCount",
+      "thisWeek",
+      "thisWeekMetrics",
+    ],
+    monthly: [
+      "monthly",
+      "monthlyMetrics",
+      "monthlyProductivity",
+      "monthlyUploads",
+      "monthlyUploadCount",
+      "thisMonth",
+      "thisMonthMetrics",
+    ],
+  };
+  const keys = aliases[period] || [period];
+  return keys
+    .map((key) => metrics?.[key] ?? response?.[key])
+    .find((value) => value != null);
+};
+
+const toMetricNumber = (value) => {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value === "string" && value.trim() !== "") {
+    const parsed = Number(value);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  return null;
+};
+
+const formatMetricLabel = (label) =>
+  String(label)
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replace(/[_-]+/g, " ")
+    .replace(/^./, (character) => character.toUpperCase());
+
+const getMetricDetails = (metrics, prefix = "") => {
+  const directValue = toMetricNumber(metrics);
+  if (directValue != null) {
+    return [[prefix || "Productivity", directValue]];
+  }
+  if (typeof metrics === "string") {
+    return [[prefix || "Details", metrics]];
+  }
+  if (typeof metrics === "boolean") {
+    return [[prefix || "Status", metrics ? "Yes" : "No"]];
+  }
+  if (Array.isArray(metrics)) {
+    return [[prefix || "Items", metrics.length]];
+  }
+  if (!metrics || typeof metrics !== "object") return [];
+
+  return Object.entries(metrics).flatMap(([key, value]) => {
+    if (value == null) return [];
+    const label = prefix
+      ? `${prefix} ${formatMetricLabel(key)}`
+      : formatMetricLabel(key);
+    if (typeof value === "object") return getMetricDetails(value, label);
+    return [[label, value]];
+  });
+};
+
+const getUploadCount = (metrics) => {
+  const directCount = toMetricNumber(metrics);
+  if (directCount != null) return directCount;
+  if (Array.isArray(metrics)) return metrics.length;
+  if (!metrics || typeof metrics !== "object") return null;
+
+  const entries = Object.entries(metrics);
+  if (entries.length === 0) return 0;
+  const preferred = entries.find(([key, value]) =>
+    /upload|task|submission|count|total/i.test(key) &&
+    (toMetricNumber(value) != null || Array.isArray(value)),
+  );
+  if (preferred) {
+    return toMetricNumber(preferred[1]) ?? preferred[1].length;
+  }
+
+  for (const [, value] of entries) {
+    const nestedCount = getUploadCount(value);
+    if (nestedCount != null) return nestedCount;
+  }
+  return null;
+};
+
+const productivityPeriods = [
+  { key: "daily", label: "Daily", color: "#0ea5e9" },
+  { key: "weekly", label: "Weekly", color: "#8b5cf6" },
+  { key: "monthly", label: "Monthly", color: "#10b981" },
+];
 
 const TlDashboard = () => {
-  const navigate = useNavigate();
-  const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [dashboardError, setDashboardError] = useState("");
-  const [updatingTaskId, setUpdatingTaskId] = useState(null);
-  const [marketingSubmissions, setMarketingSubmissions] = useState([]);
-  const [marketingSubmissionTotal, setMarketingSubmissionTotal] = useState(0);
-  const [marketingSubmissionsLoading, setMarketingSubmissionsLoading] =
-    useState(true);
-  const [marketingSubmissionsError, setMarketingSubmissionsError] = useState("");
-  const [marketingTargets, setMarketingTargets] = useState([]);
-  const [marketingTargetsLoading, setMarketingTargetsLoading] = useState(true);
-  const [marketingTargetsError, setMarketingTargetsError] = useState("");
+  const [employees, setEmployees] = useState([]);
+  const [selectedEmployeeId, setSelectedEmployeeId] = useState("");
+  const [productivity, setProductivity] = useState(null);
+  const [loadingEmployees, setLoadingEmployees] = useState(true);
+  const [loadingProductivity, setLoadingProductivity] = useState(true);
+  const [employeeError, setEmployeeError] = useState("");
+  const [productivityError, setProductivityError] = useState("");
 
   useEffect(() => {
     let active = true;
 
-    const fetchDashboard = async () => {
+    const loadEmployees = async () => {
       try {
-        const res = await getTrainerDashboard();
-        if (active && res?.success) {
-          setData(res);
-        } else if (active) {
-          setDashboardError(
-            res?.message || "Failed to load trainer dashboard.",
+        const response = await getTrainerProjectUploadProductivityEmployees();
+        if (response?.success === false) {
+          throw new Error(
+            response.message || "Failed to load active employees.",
           );
         }
+        if (!active) return;
+
+        const employeeRows = getEmployeeRows(response);
+        setEmployees(employeeRows);
+        setSelectedEmployeeId(
+          (employeeRows[0]?._id || employeeRows[0]?.id || "").toString(),
+        );
+        if (employeeRows.length === 0) setLoadingProductivity(false);
       } catch (error) {
         if (active) {
-          setDashboardError(
+          setEmployeeError(
             error.response?.data?.message ||
-              "Failed to load trainer dashboard.",
+              error.message ||
+            "Failed to load active employees.",
+          );
+          setLoadingProductivity(false);
+        }
+      } finally {
+        if (active) setLoadingEmployees(false);
+      }
+    };
+
+    loadEmployees();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!selectedEmployeeId) return undefined;
+
+    let active = true;
+    const loadProductivity = async () => {
+      try {
+        const response =
+          await getTrainerEmployeeProjectUploadProductivity(
+            selectedEmployeeId,
+          );
+        if (response?.success === false) {
+          throw new Error(
+            response.message || "Failed to load employee productivity.",
+          );
+        }
+        if (active) setProductivity(response);
+      } catch (error) {
+        if (active) {
+          setProductivity(null);
+          setProductivityError(
+            error.response?.data?.message ||
+              error.message ||
+              "Failed to load employee productivity.",
           );
         }
       } finally {
-        if (active) setLoading(false);
+        if (active) setLoadingProductivity(false);
       }
     };
 
-    fetchDashboard();
+    loadProductivity();
     return () => {
       active = false;
     };
-  }, []);
+  }, [selectedEmployeeId]);
 
-  useEffect(() => {
-    let active = true;
-
-    getMarketingEmployeesWithTargets("trainer")
-      .then((response) => {
-        if (!response?.success) {
-          throw new Error(
-            response?.message || "Failed to load marketing targets.",
-          );
-        }
-        if (!active) return;
-        const employees =
-          response.employees ||
-          response.data?.employees ||
-          (Array.isArray(response.data) ? response.data : []);
-        if (!Array.isArray(employees)) {
-          throw new Error("The marketing employee targets response was invalid.");
-        }
-        const list = employees.flatMap((employee) =>
-          ["daily", "weekly", "monthly"].flatMap((periodType) =>
-            (employee.assignedTargets?.[periodType] || []).map((target) => ({
-              ...target,
-              periodType: target.periodType || periodType,
-              marketingEmployeeId: employee,
-            })),
-          ),
-        );
-        setMarketingTargets(list);
-      })
-      .catch((error) => {
-        if (active) {
-          setMarketingTargetsError(
-            error.response?.data?.message ||
-              error.message ||
-              "Failed to load marketing targets.",
-          );
-        }
-      })
-      .finally(() => {
-        if (active) setMarketingTargetsLoading(false);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-
-    getMarketingSubmissions()
-      .then((response) => {
-        if (!response?.success) {
-          throw new Error(
-            response?.message || "Failed to load marketing submissions.",
-          );
-        }
-        if (!active) return;
-        const list =
-          response.submissions ||
-          response.data?.submissions ||
-          (Array.isArray(response.data) ? response.data : []);
-        if (!Array.isArray(list)) {
-          throw new Error("The marketing submissions response was invalid.");
-        }
-        setMarketingSubmissions(list);
-        setMarketingSubmissionTotal(response.total ?? list.length);
-      })
-      .catch((error) => {
-        if (active) {
-          setMarketingSubmissionsError(
-            error.response?.data?.message ||
-              error.message ||
-              "Failed to load marketing submissions.",
-          );
-        }
-      })
-      .finally(() => {
-        if (active) setMarketingSubmissionsLoading(false);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  const handleStatusToggle = async (taskId, currentStatus) => {
-    const nextStatus = currentStatus === "completed" ? "pending" : "completed";
-    try {
-      setUpdatingTaskId(taskId);
-      const res = await updateTaskStatus(taskId, nextStatus);
-      if (res?.success) {
-        setData((prev) => ({
-          ...prev,
-          recentTasks: (prev?.recentTasks || []).map((task) =>
-            task._id === taskId ? { ...task, status: nextStatus } : task,
-          ),
-        }));
-      }
-    } catch (error) {
-      setDashboardError(
-        error.response?.data?.message || "Failed to update task status.",
-      );
-    } finally {
-      setUpdatingTaskId(null);
-    }
-  };
-
-  const formatDate = (dateStr) => {
-    if (!dateStr) return "-";
-    return new Date(dateStr).toLocaleDateString("en-GB", {
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-    });
-  };
-
-  const getPriorityBadge = (priority = "normal") => {
-    switch (priority.toLowerCase()) {
-      case "high":
-      case "urgent":
-        return "bg-rose-50 text-rose-600 border-rose-100";
-      default:
-        return "bg-slate-100 text-slate-600 border-slate-200";
-    }
-  };
-
-  const creatorVideos = data?.recentCreatorVideos || [];
-  const getCreatorVideoUrl = (video) =>
-    video.videoUrl ||
-    (typeof video.video === "string" ? video.video : video.video?.url) ||
-    video.url;
-  const getCreatorVideoStatusStyle = (status = "pending") => {
-    const normalizedStatus = status.toLowerCase();
-    if (normalizedStatus === "approved") {
-      return "border-emerald-100 bg-emerald-50 text-emerald-700";
-    }
-    if (normalizedStatus === "rejected") {
-      return "border-rose-100 bg-rose-50 text-rose-700";
-    }
-    return "border-amber-100 bg-amber-50 text-amber-700";
-  };
+  const selectedEmployee = employees.find(
+    (employee) =>
+      (employee._id || employee.id || "").toString() === selectedEmployeeId,
+  );
+  const resultEmployee =
+    productivity?.employee ||
+    productivity?.data?.employee ||
+    selectedEmployee;
+  const periodValues = productivityPeriods.map((period) => ({
+    ...period,
+    metrics: getPeriodMetrics(productivity, period.key),
+    value: getUploadCount(getPeriodMetrics(productivity, period.key)),
+  }));
+  const hasChartData = periodValues.some((period) => period.value != null);
+  const chartTop = 28;
+  const chartBase = 210;
+  const chartHeight = chartBase - chartTop;
+  const numericValues = periodValues.map((period) => period.value ?? 0);
+  const maxValue = Math.max(0, ...numericValues);
+  const minValue = Math.min(0, ...numericValues);
+  const chartRange = maxValue - minValue || 1;
+  const getChartY = (value) =>
+    maxValue === minValue
+      ? chartBase
+      : chartTop + ((maxValue - value) / chartRange) * chartHeight;
+  const zeroY = getChartY(0);
+  const chartTicks = Array.from(
+    new Set([maxValue, (maxValue + minValue) / 2, minValue]),
+  );
 
   return (
-    <div className="min-h-screen bg-white flex">
+    <div className="flex min-h-screen bg-white">
       <Sidebar role="trainer" />
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className="flex min-w-0 flex-1 flex-col">
         <Topbar title="Trainer Dashboard" role="trainer" />
-
-        <main className="flex-1 p-6 sm:p-8 space-y-6 overflow-y-auto">
-          {dashboardError && (
-            <div className="flex items-center gap-2 rounded-2xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-700">
-              <AlertCircle className="h-4 w-4 shrink-0" />
-              <span>{dashboardError}</span>
-            </div>
-          )}
-          {loading ? (
-            <div className="py-24 flex justify-center items-center gap-2 text-slate-400 text-xs">
-              <Loader2 className="h-5 w-5 animate-spin text-emerald-600" />
-              <span>Loading dashboard...</span>
-            </div>
-          ) : !data ? (
-            <div className="py-24 text-center text-slate-400 text-xs">
-              {dashboardError || "Failed to load trainer dashboard."}
-            </div>
-          ) : (
-            <>
-              {/* Profile Card Banner */}
-              <div className="bg-gradient-to-r from-emerald-600 via-teal-600 to-sky-600 rounded-3xl p-6 text-white shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
-                <div className="flex items-center gap-4">
-                  {data.profile?.profilePhoto ? (
-                    <img
-                      src={data.profile.profilePhoto}
-                      alt={data.profile.name}
-                      className="h-16 w-16 rounded-2xl object-cover border-2 border-white/30"
-                    />
-                  ) : (
-                    <div className="h-16 w-16 rounded-2xl bg-white/20 flex items-center justify-center font-bold text-xl uppercase">
-                      {(data.profile?.name || "TR").slice(0, 2)}
-                    </div>
-                  )}
-                  <div>
-                    <h2 className="text-xl font-bold">{data.profile?.name}</h2>
-                    <p className="text-white/80 text-xs">
-                      {data.profile?.designation} &bull;{" "}
-                      {data.profile?.department}
-                    </p>
-                    <p className="text-white/60 text-[11px] mt-0.5">
-                      {data.profile?.email}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-3">
-                  <div className="bg-white/10 backdrop-blur-xs px-4 py-2 rounded-2xl text-center border border-white/20">
-                    <span className="text-[10px] uppercase font-bold block text-white/80">
-                      Projects
-                    </span>
-                    <span className="text-lg font-mono font-bold">
-                      {data.stats?.totalAssignedProjects ?? 0}
-                    </span>
-                  </div>
-                  <div className="bg-white/10 backdrop-blur-xs px-4 py-2 rounded-2xl text-center border border-white/20">
-                    <span className="text-[10px] uppercase font-bold block text-white/80">
-                      Tasks
-                    </span>
-                    <span className="text-lg font-mono font-bold">
-                      {data.stats?.totalAssignedTasks ?? 0}
-                    </span>
-                  </div>
-                </div>
+        <main className="flex-1 space-y-6 overflow-y-auto p-6 sm:p-8">
+          <AbsentTodaySummary />
+          <ProjectOnboardingDashboardSummary role="trainer" />
+          <section className="space-y-5 rounded-3xl border border-slate-100 bg-white p-5 shadow-sm sm:p-7">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h2 className="flex items-center gap-2 text-lg font-black text-slate-900 sm:text-xl">
+                  <Activity className="h-5 w-5 text-emerald-600" />
+                  Project Upload Productivity
+                </h2>
+                <p className="mt-1 text-xs text-slate-500">
+                  Daily, weekly, and monthly upload activity for all active
+                  employees.
+                </p>
               </div>
 
-              <section className="space-y-4 rounded-3xl border border-slate-100 bg-white p-5 shadow-sm sm:p-6">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                  <div>
-                    <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
-                      <Target className="h-4 w-4 text-violet-600" />
-                      Marketing targets
-                    </h3>
-                    <p className="mt-1 text-[11px] text-slate-500">
-                      Admin-wide and your assigned targets
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => navigate("/marketing")}
-                    className="flex items-center gap-1 text-xs font-bold text-violet-700 hover:text-violet-800"
-                  >
-                    Manage targets <ArrowRight className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-
-                {marketingTargetsLoading ? (
-                  <div className="flex items-center justify-center gap-2 rounded-2xl bg-slate-50 py-8 text-xs text-slate-500">
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    Loading marketing targets...
-                  </div>
-                ) : marketingTargetsError ? (
-                  <p className="flex items-center gap-2 rounded-2xl border border-rose-100 bg-rose-50 p-4 text-xs font-medium text-rose-700">
-                    <AlertCircle className="h-4 w-4 shrink-0" />
-                    {marketingTargetsError}
-                  </p>
-                ) : marketingTargets.length === 0 ? (
-                  <p className="rounded-2xl bg-slate-50 py-8 text-center text-xs text-slate-400">
-                    No marketing targets assigned yet.
-                  </p>
-                ) : (
-                  <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-                    {marketingTargets.slice(0, 6).map((target, index) => {
-                      const employee =
-                        target.marketingEmployeeId ||
-                        target.marketingEmployee ||
-                        {};
-                      const isAdminWide =
-                        target.assignmentScope === "all_trainers";
-                      return (
-                        <article
-                          key={target._id || target.id || index}
-                          className="rounded-2xl border border-slate-100 p-4"
-                        >
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="min-w-0">
-                              <p className="truncate text-xs font-bold text-slate-900">
-                                {employee.name || employee.email || "Marketing employee"}
-                              </p>
-                              <p className="mt-1 text-[11px] capitalize text-slate-500">
-                                {target.periodType || "Period"} ·{" "}
-                                {formatDate(target.periodStart)} –{" "}
-                                {formatDate(target.periodEnd)}
-                              </p>
-                            </div>
-                            <span
-                              className={`shrink-0 rounded-full px-2 py-1 text-[9px] font-bold ${
-                                isAdminWide
-                                  ? "bg-violet-50 text-violet-700"
-                                  : "bg-slate-100 text-slate-600"
-                              }`}
-                            >
-                              {isAdminWide ? "All trainers" : "Your target"}
-                            </span>
-                          </div>
-                          <div className="mt-3 grid grid-cols-2 gap-2 text-[11px] text-slate-600">
-                            <p>
-                              Email{" "}
-                              <span className="font-bold text-slate-800">
-                                {target.approvedEmails ?? 0}/{target.emailTarget ?? 0}
-                              </span>
-                            </p>
-                            <p>
-                              WhatsApp{" "}
-                              <span className="font-bold text-slate-800">
-                                {target.approvedWhatsappMessages ?? 0}/
-                                {target.whatsappTarget ?? 0}
-                              </span>
-                            </p>
-                          </div>
-                          <p className="mt-2 text-[11px] font-semibold text-slate-700">
-                            Productivity: {target.productivityPercent ?? 0}%
-                          </p>
-                        </article>
-                      );
-                    })}
-                  </div>
-                )}
-              </section>
-
-              <section className="space-y-4 rounded-3xl border border-slate-100 bg-white p-5 shadow-sm sm:p-6">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                  <div>
-                    <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
-                      <Megaphone className="h-4 w-4 text-sky-600" />
-                      Sales & Marketing uploads
-                    </h3>
-                    <p className="mt-1 text-[11px] text-slate-500">
-                      {marketingSubmissionTotal} employee submissions
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => navigate("/marketing")}
-                    className="flex items-center gap-1 text-xs font-bold text-sky-700 hover:text-sky-800"
-                  >
-                    Review all <ArrowRight className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-
-                {marketingSubmissionsLoading ? (
-                  <div className="flex items-center justify-center gap-2 rounded-2xl bg-slate-50 py-8 text-xs text-slate-500">
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    Loading marketing uploads...
-                  </div>
-                ) : marketingSubmissionsError ? (
-                  <p className="flex items-center gap-2 rounded-2xl border border-rose-100 bg-rose-50 p-4 text-xs font-medium text-rose-700">
-                    <AlertCircle className="h-4 w-4 shrink-0" />
-                    {marketingSubmissionsError}
-                  </p>
-                ) : marketingSubmissions.length === 0 ? (
-                  <p className="rounded-2xl bg-slate-50 py-8 text-center text-xs text-slate-400">
-                    No marketing submissions found.
-                  </p>
-                ) : (
-                  <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-                    {marketingSubmissions.slice(0, 6).map((submission, index) => {
-                      const employee =
-                        submission.marketingEmployeeId ||
-                        submission.marketingEmployee ||
-                        submission.employee ||
-                        {};
-                      const attachmentUrl =
-                        submission.attachmentUrl ||
-                        submission.proofUrl ||
-                        submission.imageUrl ||
-                        submission.fileUrl;
-                      const status =
-                        submission.reviewStatus || submission.status || "pending";
-                      const submissionId =
-                        submission._id ||
-                        submission.id ||
-                        submission.submissionId ||
-                        index;
-
-                      return (
-                        <article
-                          key={submissionId}
-                          className="overflow-hidden rounded-2xl border border-slate-100 bg-white"
-                        >
-                          {attachmentUrl && (
-                            <a
-                              href={attachmentUrl}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="block bg-slate-50"
-                            >
-                              <img
-                                src={attachmentUrl}
-                                alt={`${employee.name || "Marketing employee"} submission proof`}
-                                className="h-40 w-full object-contain"
-                              />
-                            </a>
-                          )}
-                          <div className="space-y-2 p-4">
-                            <div className="flex items-start justify-between gap-2">
-                              <div className="min-w-0">
-                                <p className="truncate text-xs font-bold text-slate-900">
-                                  {employee.name || employee.email || "Marketing employee"}
-                                </p>
-                                <p className="mt-1 text-[11px] capitalize text-slate-500">
-                                  {submission.channel || "Marketing"} ·{" "}
-                                  {formatDate(
-                                    submission.workDate ||
-                                      submission.submittedAt ||
-                                      submission.createdAt,
-                                  )}
-                                </p>
-                              </div>
-                              <span className="shrink-0 rounded-full border border-amber-100 bg-amber-50 px-2 py-1 text-[9px] font-bold capitalize text-amber-700">
-                                {status}
-                              </span>
-                            </div>
-                            <p className="text-[11px] text-slate-600">
-                              {submission.emailsSent ?? 0} emails ·{" "}
-                              {submission.whatsappMessagesSent ?? 0} WhatsApp
-                            </p>
-                            {submission.description && (
-                              <p className="line-clamp-2 text-[11px] text-slate-500">
-                                {submission.description}
-                              </p>
-                            )}
-                          </div>
-                        </article>
-                      );
-                    })}
-                  </div>
-                )}
-              </section>
-
-              <section className="space-y-4 rounded-3xl border border-slate-100 bg-white p-5 shadow-sm sm:p-6">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                  <div>
-                    <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
-                      <Video className="h-4 w-4 text-indigo-600" />
-                      Creator video uploads
-                    </h3>
-                    <p className="mt-1 text-[11px] text-slate-500">
-                      Latest {creatorVideos.length} submissions from content creators
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <div className="rounded-xl border border-slate-100 bg-slate-50 px-3 py-2 text-center">
-                      <span className="block text-[9px] font-bold uppercase tracking-wide text-slate-500">
-                        Total uploads
-                      </span>
-                      <span className="text-sm font-extrabold text-slate-800">
-                        {data.stats?.totalCreatorVideoSubmissions ?? 0}
-                      </span>
-                    </div>
-                    <div className="rounded-xl border border-amber-100 bg-amber-50 px-3 py-2 text-center">
-                      <span className="block text-[9px] font-bold uppercase tracking-wide text-amber-700">
-                        Pending reviews
-                      </span>
-                      <span className="text-sm font-extrabold text-amber-800">
-                        {data.stats?.pendingCreatorVideoReviews ?? 0}
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => navigate("/tl/creator-videos")}
-                      className="flex items-center gap-1 text-xs font-bold text-indigo-600 hover:text-indigo-700"
+              <label className="w-full space-y-1.5 text-xs font-bold text-slate-700 sm:max-w-sm">
+                <span className="inline-flex items-center gap-1.5">
+                  <Users className="h-3.5 w-3.5 text-emerald-600" />
+                  Employee
+                </span>
+                <select
+                  value={selectedEmployeeId}
+                  onChange={(event) => {
+                    setSelectedEmployeeId(event.target.value);
+                    setProductivity(null);
+                    setProductivityError("");
+                    setLoadingProductivity(Boolean(event.target.value));
+                  }}
+                  disabled={loadingEmployees || employees.length === 0}
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-medium outline-none focus:border-emerald-500 disabled:opacity-60"
+                >
+                  <option value="">
+                    {loadingEmployees
+                      ? "Loading employees..."
+                      : "Select active employee"}
+                  </option>
+                  {employees.map((employee) => (
+                    <option
+                      key={employee._id || employee.id}
+                      value={employee._id || employee.id}
                     >
-                      View all <ArrowRight className="h-3.5 w-3.5" />
-                    </button>
+                      {employee.name || employee.email}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+
+            {employeeError ? (
+              <p className="flex items-center gap-2 rounded-2xl border border-rose-100 bg-rose-50 p-4 text-xs font-medium text-rose-700">
+                <AlertCircle className="h-4 w-4 shrink-0" />
+                {employeeError}
+              </p>
+            ) : loadingEmployees ? (
+              <div className="flex items-center justify-center gap-2 rounded-2xl bg-slate-50 py-12 text-xs text-slate-500">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Loading project employees...
+              </div>
+            ) : employees.length === 0 ? (
+              <p className="rounded-2xl bg-slate-50 py-12 text-center text-xs text-slate-400">
+                No active employees found.
+              </p>
+            ) : loadingProductivity ? (
+              <div className="flex items-center justify-center gap-2 rounded-2xl bg-slate-50 py-12 text-xs text-slate-500">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Loading productivity...
+              </div>
+            ) : productivityError ? (
+              <p className="flex items-center gap-2 rounded-2xl border border-rose-100 bg-rose-50 p-4 text-xs font-medium text-rose-700">
+                <AlertCircle className="h-4 w-4 shrink-0" />
+                {productivityError}
+              </p>
+            ) : productivity && hasChartData ? (
+              <>
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-emerald-50 px-4 py-3">
+                  <div className="text-sm font-bold text-emerald-900">
+                    {resultEmployee?.name ||
+                      resultEmployee?.email ||
+                      "Selected employee"}
                   </div>
-                </div>
-
-                {creatorVideos.length === 0 ? (
-                  <p className="rounded-2xl bg-slate-50 py-8 text-center text-xs text-slate-400">
-                    No creator videos have been submitted yet.
-                  </p>
-                ) : (
-                  <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                    {creatorVideos.slice(0, 5).map((video, index) => {
-                      const creator = video.creatorId || video.creator || {};
-                      const task = video.taskId || video.task || {};
-                      const videoUrl = getCreatorVideoUrl(video);
-                      const status = video.reviewStatus || "pending";
-
-                      return (
-                        <article
-                          key={video._id || video.submissionId || index}
-                          className="overflow-hidden rounded-2xl border border-slate-100 bg-white"
-                        >
-                          {videoUrl ? (
-                            <video
-                              className="aspect-video w-full bg-slate-950 object-contain"
-                              controls
-                              preload="metadata"
-                              src={videoUrl}
-                            >
-                              Your browser does not support video playback.
-                            </video>
-                          ) : (
-                            <div className="flex aspect-video items-center justify-center bg-slate-100 text-slate-400">
-                              <Video className="h-8 w-8" />
-                            </div>
-                          )}
-                          <div className="space-y-2.5 p-4">
-                            <div className="flex items-start justify-between gap-2">
-                              <div className="min-w-0">
-                                <h4 className="truncate text-xs font-bold text-slate-900">
-                                  {task.title || video.title || "Creator video"}
-                                </h4>
-                                <p className="mt-1 truncate text-[11px] text-slate-500">
-                                  {creator.name || video.creatorName || "Content creator"}
-                                  {creator.email ? ` · ${creator.email}` : ""}
-                                </p>
-                              </div>
-                              <span
-                                className={`shrink-0 rounded-full border px-2 py-1 text-[9px] font-bold capitalize ${getCreatorVideoStatusStyle(status)}`}
-                              >
-                                {status}
-                              </span>
-                            </div>
-                            <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-2 text-[10px] text-slate-500">
-                              <span>
-                                Submitted {formatDate(video.submittedAt)}
-                              </span>
-                              {videoUrl && (
-                                <a
-                                  href={videoUrl}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  className="inline-flex shrink-0 items-center gap-1 font-bold text-indigo-600 hover:text-indigo-700"
-                                >
-                                  Open <ExternalLink className="h-3 w-3" />
-                                </a>
-                              )}
-                            </div>
-                          </div>
-                        </article>
-                      );
-                    })}
-                  </div>
-                )}
-              </section>
-
-              {/* Grid: Projects and Tasks */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                {/* Recent Projects */}
-                <div className="bg-white border border-slate-100 rounded-3xl p-6 shadow-sm space-y-4">
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                      <FolderGit2 className="h-4 w-4 text-emerald-600" />
-                      Assigned Projects
-                    </h3>
-                    <button
-                      onClick={() => navigate("/tl/projects")}
-                      className="text-xs text-emerald-600 hover:text-emerald-700 font-bold flex items-center gap-1 cursor-pointer"
-                    >
-                      View All <ArrowRight className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-
-                  {!data.recentProjects || data.recentProjects.length === 0 ? (
-                    <p className="text-xs text-slate-400 py-6 text-center">
-                      No assigned projects yet.
-                    </p>
-                  ) : (
-                    <div className="divide-y divide-slate-100 text-xs">
-                      {data.recentProjects.map((proj) => (
-                        <div key={proj._id} className="py-3.5 space-y-1">
-                          <div className="flex items-center justify-between">
-                            <h4 className="font-bold text-slate-800">
-                              {proj.projectName}
-                            </h4>
-                            <span className="text-[10px] text-slate-400 flex items-center gap-1 font-medium">
-                              <Calendar className="h-3 w-3" />
-                              {formatDate(proj.deadline)}
-                            </span>
-                          </div>
-                          <p className="text-slate-500 text-[11px] line-clamp-2">
-                            {proj.description}
-                          </p>
-                          <p className="text-[10px] text-slate-400 pt-0.5">
-                            Assigned by: {proj.assignedBy?.name || "Admin"}
-                          </p>
-                        </div>
-                      ))}
-                    </div>
+                  {resultEmployee?.designation && (
+                    <span className="text-xs text-emerald-700">
+                      {resultEmployee.designation}
+                    </span>
                   )}
                 </div>
 
-                {/* Recent Tasks */}
-                <div className="bg-white border border-slate-100 rounded-3xl p-6 shadow-sm space-y-4">
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                      <Clock className="h-4 w-4 text-emerald-600" />
-                      Assigned Daily Tasks
+                <div className="rounded-2xl border border-slate-100 bg-gradient-to-b from-slate-50 to-white p-3 sm:p-5">
+                  <div className="mb-2 flex items-center justify-between px-2">
+                    <h3 className="text-sm font-bold text-slate-800">
+                      Uploads by period
                     </h3>
+                    <span className="text-[11px] text-slate-400">
+                      Daily · Weekly · Monthly
+                    </span>
                   </div>
-
-                  {!data.recentTasks || data.recentTasks.length === 0 ? (
-                    <p className="text-xs text-slate-400 py-6 text-center">
-                      No assigned tasks.
-                    </p>
-                  ) : (
-                    <div className="divide-y divide-slate-100 text-xs">
-                      {data.recentTasks.map((task) => (
-                        <div
-                          key={task._id}
-                          className="py-3.5 flex items-center justify-between gap-3"
-                        >
-                          <div className="space-y-0.5">
-                            <div className="flex items-center gap-2">
-                              <h4 className="font-bold text-slate-800">
-                                {task.title}
-                              </h4>
-                              <span
-                                className={`text-[9px] uppercase font-bold px-2 py-0.5 rounded-md border ${getPriorityBadge(
-                                  task.priority,
-                                )}`}
-                              >
-                                {task.priority}
-                              </span>
-                            </div>
-                            <p className="text-slate-500 text-[11px]">
-                              {task.description}
-                            </p>
-                          </div>
-
-                          <button
-                            onClick={() =>
-                              handleStatusToggle(task._id, task.status)
-                            }
-                            disabled={updatingTaskId === task._id}
-                            className={`flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold border cursor-pointer transition shrink-0 disabled:opacity-60 ${
-                              task.status === "completed"
-                                ? "bg-emerald-50 text-emerald-600 border-emerald-100 hover:bg-emerald-100"
-                                : "bg-amber-50 text-amber-600 border-amber-100 hover:bg-amber-100"
+                  <svg
+                    viewBox="0 0 720 270"
+                    role="img"
+                    aria-label="Daily, weekly, and monthly project uploads"
+                    className="h-auto w-full"
+                  >
+                    {chartTicks.map((tick) => {
+                      const y = getChartY(tick);
+                      return (
+                        <g key={tick}>
+                          <line
+                            x1="70"
+                            x2="690"
+                            y1={y}
+                            y2={y}
+                            stroke="#e2e8f0"
+                            strokeDasharray={tick === 0 ? "0" : "4 5"}
+                          />
+                          <text
+                            x="58"
+                            y={y + 4}
+                            textAnchor="end"
+                            fontSize="11"
+                            fill="#94a3b8"
+                          >
+                            {Number.isInteger(tick)
+                              ? tick
+                              : tick.toFixed(1)}
+                          </text>
+                        </g>
+                      );
+                    })}
+                    {periodValues.map((period, index) => {
+                      const value = period.value ?? 0;
+                      const valueY = getChartY(value);
+                      const barY = Math.min(zeroY, valueY);
+                      const barHeight = Math.max(3, Math.abs(zeroY - valueY));
+                      const x = 155 + index * 205;
+                      const color = value < 0 ? "#ef4444" : period.color;
+                      const labelY =
+                        value < 0
+                          ? Math.min(chartBase + 16, barY + barHeight + 16)
+                          : Math.max(18, barY - 10);
+                      return (
+                        <g key={period.key}>
+                          <rect
+                            x={x}
+                            y={barY}
+                            width="76"
+                            height={barHeight}
+                            rx="12"
+                            fill={color}
+                            opacity={period.value == null ? 0.2 : 0.88}
+                          />
+                          <text
+                            x={x + 38}
+                            y={labelY}
+                            textAnchor="middle"
+                            fontSize="13"
+                            fontWeight="700"
+                            fill={value < 0 ? "#dc2626" : "#334155"}
+                          >
+                            {period.value ?? "—"}
+                          </text>
+                          <text
+                            x={x + 38}
+                            y="242"
+                            textAnchor="middle"
+                            fontSize="12"
+                            fontWeight="600"
+                            fill="#64748b"
+                          >
+                            {period.label}
+                          </text>
+                        </g>
+                      );
+                    })}
+                  </svg>
+                </div>
+                <p className="rounded-2xl bg-slate-50 px-4 py-3 text-center text-xs font-semibold text-slate-600">
+                  {periodValues
+                    .map(
+                      (period) =>
+                        `${period.label}: ${period.value ?? "N/A"} uploads`,
+                    )
+                    .join("  ·  ")}
+                </p>
+                <div className="grid gap-3 md:grid-cols-3">
+                  {periodValues.map((period) => {
+                    const details = getMetricDetails(period.metrics);
+                    return (
+                      <article
+                        key={`${period.key}-details`}
+                        className="rounded-2xl border border-slate-100 bg-white p-4"
+                      >
+                        <div className="mb-3 flex items-center justify-between gap-2">
+                          <h4 className="text-xs font-bold text-slate-700">
+                            {period.label} details
+                          </h4>
+                          <span
+                            className={`rounded-lg px-2 py-1 text-xs font-extrabold ${
+                              period.value != null && period.value < 0
+                                ? "bg-rose-50 text-rose-700"
+                                : "bg-emerald-50 text-emerald-700"
                             }`}
                           >
-                            {updatingTaskId === task._id ? (
-                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                            ) : (
-                              <CheckCircle2 className="h-3.5 w-3.5" />
-                            )}
-                            <span className="capitalize">{task.status}</span>
-                          </button>
+                            {period.value ?? "—"} uploads
+                          </span>
                         </div>
-                      ))}
-                    </div>
-                  )}
+                        {details.length === 0 ? (
+                          <p className="text-[11px] text-slate-400">
+                            No additional details returned.
+                          </p>
+                        ) : (
+                          <dl className="space-y-2">
+                            {details.map(([label, value], detailIndex) => {
+                              const numericValue = toMetricNumber(value);
+                              return (
+                                <div
+                                  key={`${label}-${detailIndex}`}
+                                  className="flex items-start justify-between gap-3 text-[11px]"
+                                >
+                                  <dt className="text-slate-500">{label}</dt>
+                                  <dd
+                                    className={`text-right font-bold ${
+                                      numericValue != null && numericValue < 0
+                                        ? "text-rose-600"
+                                        : "text-slate-800"
+                                    }`}
+                                  >
+                                    {String(value)}
+                                  </dd>
+                                </div>
+                              );
+                            })}
+                          </dl>
+                        )}
+                      </article>
+                    );
+                  })}
                 </div>
-              </div>
-            </>
-          )}
+              </>
+            ) : productivityError ? (
+              <p className="flex items-center gap-2 rounded-2xl border border-rose-100 bg-rose-50 p-4 text-xs font-medium text-rose-700">
+                <AlertCircle className="h-4 w-4 shrink-0" />
+                {productivityError}
+              </p>
+            ) : (
+              <p className="rounded-2xl bg-slate-50 py-12 text-center text-xs text-slate-400">
+                No productivity metrics are available for this employee.
+              </p>
+            )}
+          </section>
         </main>
       </div>
     </div>
