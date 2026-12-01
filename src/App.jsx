@@ -119,7 +119,7 @@ const DefaultRedirect = () => {
 
 function App() {
   return (
-    <BrowserRouter basename="/admin">
+    <BrowserRouter>
       <Routes>
         <Route path="/" element={<DefaultRedirect />} />
 
@@ -260,7 +260,11 @@ function App() {
           path="/lead-generator/dashboard"
           element={
             <ProtectedRoute
-              allowedRoles={["lead_generator", "lead-generator", "leadgenerator"]}
+              allowedRoles={[
+                "lead_generator",
+                "lead-generator",
+                "leadgenerator",
+              ]}
             >
               <LeadGeneratorDashboard />
             </ProtectedRoute>
