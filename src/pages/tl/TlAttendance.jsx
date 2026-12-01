@@ -18,6 +18,8 @@ import {
   correctTrainerAttendance,
   getAttendanceRecords,
   getTrainerAttendanceEmployees,
+  getTrainerAttendanceRecords,
+  getTrainerSelfAttendanceEmployees,
 } from "../../service/api/attendance";
 
 const MONTHS = [
@@ -52,7 +54,14 @@ const getEmployeeRows = (response) => {
   people.forEach((person) => {
     const employee = person?.user || person?.employee || person;
     const id = employee?._id || employee?.id;
-    if (id) uniquePeople.set(String(id), employee);
+    if (id) {
+      uniquePeople.set(
+        String(id),
+        person?.isSelf && !employee.isSelf
+          ? { ...employee, isSelf: true }
+          : employee,
+      );
+    }
   });
   return Array.from(uniquePeople.values());
 };
@@ -105,7 +114,21 @@ const formatTime = (timestamp, fallback = "--") => {
       });
 };
 
+const getCurrentUser = () => {
+  try {
+    return JSON.parse(localStorage.getItem("admin_user") || "{}");
+  } catch {
+    return {};
+  }
+};
+
 const TlAttendance = () => {
+  const currentUser = getCurrentUser();
+  const isTrainer = ["trainer", "tl"].includes(
+    String(currentUser.role || "")
+      .toLowerCase()
+      .replace(/[\s_-]/g, ""),
+  );
   const [employees, setEmployees] = useState([]);
   const [selectedUserId, setSelectedUserId] = useState("");
   const [selectedDate, setSelectedDate] = useState(getIndiaDate);
@@ -128,13 +151,28 @@ const TlAttendance = () => {
 
     const fetchEmployees = async () => {
       try {
-        const response = await getTrainerAttendanceEmployees();
+        const response = isTrainer
+          ? await getTrainerSelfAttendanceEmployees()
+          : await getTrainerAttendanceEmployees();
         if (response?.success === false) {
           throw new Error(
             response.message || "Unable to load attendance employees.",
           );
         }
-        if (active) setEmployees(getEmployeeRows(response));
+        if (active) {
+          const employeeRows = getEmployeeRows(response);
+          setEmployees(employeeRows);
+          if (isTrainer) {
+            const self =
+              employeeRows.find((employee) => employee.isSelf) ||
+              employeeRows.find(
+                (employee) =>
+                  String(employee._id || employee.id || "") ===
+                  String(currentUser._id || currentUser.id || ""),
+              );
+            setSelectedUserId(String(self?._id || self?.id || ""));
+          }
+        }
       } catch (requestError) {
         if (active) {
           setError(
@@ -152,9 +190,14 @@ const TlAttendance = () => {
     return () => {
       active = false;
     };
-  }, []);
+  }, [currentUser._id, currentUser.id, isTrainer]);
 
   const fetchRecords = useCallback(async () => {
+    if (isTrainer && !selectedUserId) {
+      setAttendanceLogs([]);
+      setLoading(false);
+      return;
+    }
     if (!selectedDate) return;
     const [year, monthNumber, day] = selectedDate.split("-");
     const month = MONTHS[Number(monthNumber) - 1];
@@ -174,7 +217,9 @@ const TlAttendance = () => {
       };
       if (selectedUserId) params.userId = selectedUserId;
 
-      const response = await getAttendanceRecords(params);
+      const response = isTrainer
+        ? await getTrainerAttendanceRecords(params)
+        : await getAttendanceRecords(params);
       if (response?.success === false) {
         throw new Error(response.message || "Unable to load attendance records.");
       }
@@ -189,7 +234,7 @@ const TlAttendance = () => {
     } finally {
       setLoading(false);
     }
-  }, [selectedDate, selectedUserId]);
+  }, [isTrainer, selectedDate, selectedUserId]);
 
   useEffect(() => {
     Promise.resolve().then(fetchRecords);
@@ -274,13 +319,6 @@ const TlAttendance = () => {
     String(record.status || "").toLowerCase().includes("punched-out"),
   ).length;
 
-  const currentUser = (() => {
-    try {
-      return JSON.parse(localStorage.getItem("admin_user") || "{}");
-    } catch {
-      return {};
-    }
-  })();
   const selectedEmployee = employees.find(
     (employee) =>
       String(employee._id || employee.id || "") === selectedUserId,
@@ -304,7 +342,10 @@ const TlAttendance = () => {
     <div className="flex min-h-screen bg-white">
       <Sidebar role="trainer" />
       <div className="flex min-w-0 flex-1 flex-col">
-        <Topbar title="Team Attendance Monitoring" role="trainer" />
+        <Topbar
+          title={isTrainer ? "My Attendance" : "Team Attendance Monitoring"}
+          role={isTrainer ? "trainer" : "admin"}
+        />
         <main className="flex-1 space-y-6 overflow-y-auto p-6 sm:p-8">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div className="flex items-center justify-between rounded-3xl border border-slate-100 bg-white p-5 shadow-sm">
@@ -362,17 +403,22 @@ const TlAttendance = () => {
           <section className="space-y-4 rounded-3xl border border-slate-100 bg-white p-5 shadow-sm">
             <div className="grid gap-3 md:grid-cols-[1fr_1fr_auto] md:items-end">
               <label className="space-y-1.5 text-xs font-bold text-slate-700">
-                <span>Employee / trainer</span>
+                <span>{isTrainer ? "Trainer" : "Employee / trainer"}</span>
                 <select
                   value={selectedUserId}
-                  onChange={(event) => setSelectedUserId(event.target.value)}
+                  onChange={(event) =>
+                    !isTrainer && setSelectedUserId(event.target.value)
+                  }
                   disabled={loadingEmployees}
                   className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-medium outline-none focus:border-emerald-500 disabled:opacity-60"
                 >
-                  <option value="">All employees + trainer</option>
+                  {!isTrainer && (
+                    <option value="">All employees + trainer</option>
+                  )}
                   {employees.map((employee) => {
                     const id = String(employee._id || employee.id || "");
                     const isCurrentTrainer =
+                      employee.isSelf ||
                       id === String(currentUser._id || currentUser.id || "") ||
                       employee.isTrainer ||
                       ["trainer", "tl"].includes(
@@ -468,7 +514,9 @@ const TlAttendance = () => {
                       <th className="py-3 pr-4 font-semibold">Employee</th>
                       <th className="py-3 pr-4 font-semibold">Department</th>
                       <th className="py-3 pr-4 font-semibold">Punch In</th>
+                      <th className="py-3 pr-4 font-semibold">In Selfie</th>
                       <th className="py-3 pr-4 font-semibold">Punch Out</th>
+                      <th className="py-3 pr-4 font-semibold">Out Selfie</th>
                       <th className="py-3 pr-4 font-semibold">Date</th>
                       <th className="py-3 pr-4 font-semibold">Hours</th>
                       <th className="py-3 pr-4 text-right font-semibold">Status</th>
@@ -478,10 +526,22 @@ const TlAttendance = () => {
                   <tbody className="divide-y divide-slate-100">
                     {filteredLogs.map((record) => {
                       const user = getUser(record);
+                      const displayUser =
+                        user.name || user.email ? user : selectedEmployee || user;
                       const status = record.status || "unknown";
                       const isCurrentTrainer =
+                        isTrainer ||
+                        record.isSelf ||
                         String(user._id || user.id || "") ===
-                        String(currentUser._id || currentUser.id || "");
+                          String(currentUser._id || currentUser.id || "");
+                      const punchInSelfie =
+                        record.punchInImage ||
+                        record.punchInSelfie ||
+                        record.punchInImageUrl;
+                      const punchOutSelfie =
+                        record.punchOutImage ||
+                        record.punchOutSelfie ||
+                        record.punchOutImageUrl;
                       const date =
                         record.fullDateString ||
                         `${record.day ? `${record.day}, ` : ""}${
@@ -495,23 +555,61 @@ const TlAttendance = () => {
                         >
                           <td className="py-3.5 pr-4">
                             <p className="font-bold text-slate-800">
-                              {user.name || "Employee"}
+                              {displayUser.name || "Employee"}
                               {isCurrentTrainer ? " (You)" : ""}
                             </p>
                             <p className="text-[10px] text-slate-400">
-                              {user.designation || user.email || "Staff"}
+                              {displayUser.designation ||
+                                displayUser.email ||
+                                "Staff"}
                             </p>
                           </td>
                           <td className="py-3.5 pr-4 text-slate-600">
-                            {user.department || "—"}
+                            {displayUser.department || "—"}
                           </td>
                           <td className="py-3.5 pr-4 font-mono font-semibold text-slate-700">
                             {formatTime(record.punchInTime, record.time || "--")}
+                          </td>
+                          <td className="py-3.5 pr-4">
+                            {punchInSelfie ? (
+                              <a
+                                href={punchInSelfie}
+                                target="_blank"
+                                rel="noreferrer"
+                                aria-label="View punch-in selfie"
+                              >
+                                <img
+                                  src={punchInSelfie}
+                                  alt="Punch-in selfie"
+                                  className="h-9 w-9 rounded-lg border border-slate-200 object-cover"
+                                />
+                              </a>
+                            ) : (
+                              "--"
+                            )}
                           </td>
                           <td className="py-3.5 pr-4 font-mono font-semibold text-slate-700">
                             {formatTime(
                               record.punchOutTime,
                               record.punchOutFormattedTime || "--",
+                            )}
+                          </td>
+                          <td className="py-3.5 pr-4">
+                            {punchOutSelfie ? (
+                              <a
+                                href={punchOutSelfie}
+                                target="_blank"
+                                rel="noreferrer"
+                                aria-label="View punch-out selfie"
+                              >
+                                <img
+                                  src={punchOutSelfie}
+                                  alt="Punch-out selfie"
+                                  className="h-9 w-9 rounded-lg border border-slate-200 object-cover"
+                                />
+                              </a>
+                            ) : (
+                              "--"
                             )}
                           </td>
                           <td className="py-3.5 pr-4 whitespace-nowrap text-slate-500">
@@ -565,7 +663,10 @@ const TlAttendance = () => {
                   Correct attendance
                 </h2>
                 <p className="mt-1 text-xs text-slate-500">
-                  {getUser(correctionRecord).name || "Attendance record"} ·{" "}
+                  {getUser(correctionRecord).name ||
+                    selectedEmployee?.name ||
+                    "Attendance record"}{" "}
+                  ·{" "}
                   {selectedDate}
                 </p>
               </div>

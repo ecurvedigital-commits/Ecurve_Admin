@@ -13,6 +13,7 @@ import AddProjectClient from "./pages/admin/AddProjectClient.jsx";
 import ActiveClients from "./pages/admin/ActiveClients.jsx";
 import LeadGeneration from "./pages/admin/LeadGeneration.jsx";
 import InvoiceManagement from "./pages/admin/InvoiceManagement.jsx";
+import ExpenseManagement from "./pages/admin/ExpenseManagement.jsx";
 import EmployeeLeaveSummary from "./pages/EmployeeLeaveSummary.jsx";
 import AdminContentCreators from "./pages/admin/AdminContentCreators.jsx";
 import AdminWorkTaskHistory from "./pages/admin/AdminWorkTaskHistory.jsx";
@@ -30,6 +31,7 @@ import HrSop from "./pages/hr/HrSop.jsx";
 
 import TlDashboard from "./pages/tl/TlDashboard.jsx";
 import TlAttendance from "./pages/tl/TlAttendance.jsx";
+import TlExpenses from "./pages/tl/TlExpenses.jsx";
 import TlLeaves from "./pages/tl/TlLeaves.jsx";
 import TlProjects from "./pages/tl/TlProjects.jsx";
 import TlEmployeeTaskActivity from "./pages/tl/TlEmployeeTaskActivity.jsx";
@@ -177,6 +179,14 @@ function App() {
           element={
             <ProtectedRoute allowedRoles={["admin"]}>
               <AttendanceMonitoring />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/expenses"
+          element={
+            <ProtectedRoute allowedRoles={["admin"]}>
+              <ExpenseManagement />
             </ProtectedRoute>
           }
         />
@@ -459,6 +469,14 @@ function App() {
           element={
             <ProtectedRoute allowedRoles={["trainer", "tl", "admin"]}>
               <TlAttendance />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/tl/expenses"
+          element={
+            <ProtectedRoute allowedRoles={["trainer", "tl"]}>
+              <TlExpenses />
             </ProtectedRoute>
           }
         />

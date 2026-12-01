@@ -22,6 +22,7 @@ import {
   FileSpreadsheet,
   Video,
   Megaphone,
+  Receipt,
 } from "lucide-react";
 import logo from "../assets/logo.png";
 
@@ -99,6 +100,7 @@ const Sidebar = ({ role: propRole }) => {
       path: "/lead-generators",
     },
     { label: "Salary & Attendance", icon: DollarSign, path: "/salary" },
+    { label: "Expense Management", icon: Receipt, path: "/expenses" },
     {
       label: "Work Task History",
       icon: ClipboardList,
@@ -157,6 +159,7 @@ const Sidebar = ({ role: propRole }) => {
       path: "/marketing",
     },
     { label: "Attendance Logs", icon: CalendarCheck, path: "/tl/attendance" },
+    { label: "Expense Requests", icon: Receipt, path: "/tl/expenses" },
     { label: "Leave Approvals", icon: CalendarOff, path: "/tl/leaves" },
     {
       label: "Employee Leave Summary",

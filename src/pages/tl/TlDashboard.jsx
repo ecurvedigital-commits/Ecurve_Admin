@@ -13,6 +13,7 @@ import {
 } from "../../service/api/trainerService";
 import ProjectOnboardingDashboardSummary from "../../components/ProjectOnboardingSummary";
 import AbsentTodaySummary from "../../components/AbsentTodaySummary";
+import TrainerAttendancePunch from "../../components/TrainerAttendancePunch";
 
 const getEmployeeRows = (response) =>
   [
@@ -258,6 +259,7 @@ const TlDashboard = () => {
       <div className="flex min-w-0 flex-1 flex-col">
         <Topbar title="Trainer Dashboard" role="trainer" />
         <main className="flex-1 space-y-6 overflow-y-auto p-6 sm:p-8">
+          <TrainerAttendancePunch />
           <AbsentTodaySummary />
           <ProjectOnboardingDashboardSummary role="trainer" />
           <section className="space-y-5 rounded-3xl border border-slate-100 bg-white p-5 shadow-sm sm:p-7">
