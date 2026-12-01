@@ -51,7 +51,7 @@ import ContentCreatorDashboard from "./pages/content-creator/ContentCreatorDashb
 import EmployeeClientProjects from "./pages/employee/EmployeeClientProjects.jsx";
 
 const getToken = () => {
-  return localStorage.getItem("admin_token") || localStorage.getItem("token");
+  return localStorage.getItem("admin_token");
 };
 
 const getUser = () => {
@@ -120,8 +120,10 @@ const DefaultRedirect = () => {
 };
 
 function App() {
+  const basename = import.meta.env.BASE_URL.replace(/\/+$/, "") || "/";
+
   return (
-    <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, "")}>
+    <BrowserRouter basename={basename}>
       <Routes>
         <Route path="/" element={<DefaultRedirect />} />
 
