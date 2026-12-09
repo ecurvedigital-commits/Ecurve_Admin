@@ -71,8 +71,10 @@ const Sidebar = ({ role: propRole }) => {
       icon: ClipboardCheck,
       path: "/client-project-daily-report",
     },
+    { label: "Project Reports", icon: FileText, path: "/project-reports" },
     { label: "HRMS", icon: CalendarRange, path: "/hrms" },
     { label: "Active Clients", icon: UserCheck, path: "/active-clients" },
+    { label: "Client Promises", icon: ClipboardCheck, path: "/client-promises" },
     {
       label: "Live Attendance Logs",
       icon: CalendarCheck,
@@ -152,6 +154,7 @@ const Sidebar = ({ role: propRole }) => {
       icon: FolderPlus,
       path: "/add-project-client",
     },
+    { label: "Project Reports", icon: FileText, path: "/project-reports" },
     { label: "HRMS", icon: CalendarRange, path: "/hrms" },
     {
       label: "Marketing Targets & Reviews",
@@ -167,6 +170,11 @@ const Sidebar = ({ role: propRole }) => {
       path: "/leave-summary",
     },
     { label: "Assigned Projects", icon: FolderGit2, path: "/tl/projects" },
+    {
+      label: "Client Promises",
+      icon: ClipboardCheck,
+      path: "/tl/client-promises",
+    },
     { label: "Assign Tasks", icon: ClipboardList, path: "/tl/assign-tasks" },
     {
       label: "Daily Project Task Report",
@@ -224,6 +232,11 @@ const Sidebar = ({ role: propRole }) => {
       label: "My Client Projects",
       icon: FolderGit2,
       path: "/employee/projects",
+    },
+    {
+      label: "My Client Promises",
+      icon: ClipboardCheck,
+      path: "/employee/promises",
     },
   ];
 

@@ -55,6 +55,15 @@ export const punchTrainerOut = async (imageFile) => {
   return response.data;
 };
 
+// Creates or updates the record of one person for one date.
+export const saveTrainerAttendance = async (data) => {
+  const response = await api.patch(
+    "/attendance/trainer/records/correction",
+    data,
+  );
+  return response.data;
+};
+
 export const correctTrainerAttendance = async (attendanceId, data) => {
   const response = await api.patch(
     `/attendance/trainer/records/${encodeURIComponent(attendanceId)}/correction`,

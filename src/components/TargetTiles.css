@@ -1,0 +1,49 @@
+/* --glow is the tile's status colour; --delay staggers the tiles. */
+.target-tile {
+  position: relative;
+  overflow: hidden;
+  animation: target-float 3s ease-in-out var(--delay) infinite;
+}
+.target-tile::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(110deg, transparent 35%, color-mix(in srgb, var(--glow) 22%, transparent) 50%, transparent 65%);
+  transform: translateX(-100%);
+  animation: target-shine 3s ease-in-out var(--delay) infinite;
+}
+/* Tiles with something due also glow. */
+.target-tile-due {
+  animation:
+    target-float 3s ease-in-out var(--delay) infinite,
+    target-glow 1.5s ease-in-out infinite;
+}
+.target-dot {
+  animation: target-ping 1.4s ease-out infinite;
+}
+
+@keyframes target-float {
+  0%, 100% { translate: 0 0; }
+  50% { translate: 0 -5px; }
+}
+@keyframes target-shine {
+  0% { transform: translateX(-100%); }
+  60%, 100% { transform: translateX(100%); }
+}
+@keyframes target-glow {
+  0%, 100% { box-shadow: 0 0 0 0 transparent; border-color: color-mix(in srgb, var(--glow) 35%, white); }
+  50% { box-shadow: 0 0 18px 2px color-mix(in srgb, var(--glow) 55%, transparent); border-color: var(--glow); }
+}
+@keyframes target-ping {
+  from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--glow) 80%, transparent); }
+  to { box-shadow: 0 0 0 7px transparent; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .target-tile,
+  .target-tile::after,
+  .target-dot {
+    animation: none;
+  }
+}

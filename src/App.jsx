@@ -1,12 +1,16 @@
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import ChatLauncher from "./components/ChatLauncher.jsx";
 import Login from "./pages/Login.jsx";
 
 import AdminDashboard from "./pages/admin/AdminDashboard";
 import DailyProjectTaskReport from "./pages/ClientProjectTaskDailyReport.jsx";
 import ProjectOnboardingAgenda from "./pages/ProjectOnboardingAgenda.jsx";
+import ProjectReports from "./pages/ProjectReports.jsx";
 import AttendanceMonitoring from "./pages/admin/AttendanceMonitoring";
 import CreateProfile from "./pages/admin/CreateProfile";
 import AdminClientPromises from "./pages/admin/AdminClientPromises.jsx";
+import TlClientPromises from "./pages/tl/TlClientPromises.jsx";
+import EmployeePromises from "./pages/employee/EmployeePromises.jsx";
 import SalaryManagement from "./pages/admin/SalaryManagement";
 import ProjectManagement from "./pages/admin/ProjectManagement";
 import AddProjectClient from "./pages/admin/AddProjectClient.jsx";
@@ -153,6 +157,21 @@ function App() {
           }
         />
         <Route
+          path="/project-reports"
+          element={
+            <ProtectedRoute allowedRoles={["admin", "trainer", "tl"]}>
+              <ProjectReports
+                role={
+                  JSON.parse(localStorage.getItem("admin_user") || "{}").role ===
+                  "admin"
+                    ? "admin"
+                    : "trainer"
+                }
+              />
+            </ProtectedRoute>
+          }
+        />
+        <Route
           path="/project-onboarding-agenda"
           element={
             <ProtectedRoute allowedRoles={["admin"]}>
@@ -239,6 +258,22 @@ function App() {
               allowedRoles={["marketing_employee", "marketing-employee"]}
             >
               <MarketingEmployeeProfile />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/employee/promises"
+          element={
+            <ProtectedRoute allowedRoles={["employee"]}>
+              <EmployeePromises />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/tl/client-promises"
+          element={
+            <ProtectedRoute allowedRoles={["trainer", "tl"]}>
+              <TlClientPromises />
             </ProtectedRoute>
           }
         />
@@ -573,6 +608,7 @@ function App() {
 
         <Route path="*" element={<DefaultRedirect />} />
       </Routes>
+      <ChatLauncher />
     </BrowserRouter>
   );
 }

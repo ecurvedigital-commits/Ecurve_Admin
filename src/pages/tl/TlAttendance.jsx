@@ -15,11 +15,9 @@ import {
   X,
 } from "lucide-react";
 import {
-  correctTrainerAttendance,
   getAttendanceRecords,
   getTrainerAttendanceEmployees,
-  getTrainerAttendanceRecords,
-  getTrainerSelfAttendanceEmployees,
+  saveTrainerAttendance,
 } from "../../service/api/attendance";
 
 const MONTHS = [
@@ -76,24 +74,21 @@ const getAttendanceRows = (response) => {
 const getUser = (record) =>
   record?.userId && typeof record.userId === "object" ? record.userId : {};
 
-const toDateTimeInput = (timestamp, date, time) => {
-  if (timestamp) {
-    const parsed = new Date(timestamp);
-    if (!Number.isNaN(parsed.getTime())) {
-      const local = new Date(parsed.getTime() - parsed.getTimezoneOffset() * 60000);
-      return local.toISOString().slice(0, 16);
-    }
-  }
+// HH:mm in India time, for a time input.
+const toTimeInput = (timestamp) => {
+  if (!timestamp) return "";
+  const parsed = new Date(timestamp);
+  return Number.isNaN(parsed.getTime())
+    ? ""
+    : new Date(parsed.getTime() + 330 * 60 * 1000).toISOString().slice(11, 16);
+};
 
-  const matchedTime = String(time || "").match(
-    /^(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?$/i,
-  );
-  if (!date || !matchedTime) return "";
-  let hours = Number(matchedTime[1]);
-  const meridiem = matchedTime[3]?.toUpperCase();
-  if (meridiem === "PM" && hours < 12) hours += 12;
-  if (meridiem === "AM" && hours === 12) hours = 0;
-  return `${date}T${String(hours).padStart(2, "0")}:${matchedTime[2]}`;
+const getRecordStatus = (record) => {
+  if (record.recordType === "leave") return "On leave";
+  if (record.attendanceStatus === "absent") return "Absent";
+  if (record.punchOutTime || record.punchOutFormattedTime) return "punched-out";
+  if (record.punchInTime || record.time) return "punched-in";
+  return record.attendanceStatus === "present" ? "Present" : "Not punched in";
 };
 
 const formatTime = (timestamp, fallback = "--") => {
@@ -142,6 +137,7 @@ const TlAttendance = () => {
   const [success, setSuccess] = useState("");
   const [correctionRecord, setCorrectionRecord] = useState(null);
   const [correctionForm, setCorrectionForm] = useState({
+    attendanceStatus: "present",
     punchInTime: "",
     punchOutTime: "",
   });
@@ -151,27 +147,14 @@ const TlAttendance = () => {
 
     const fetchEmployees = async () => {
       try {
-        const response = isTrainer
-          ? await getTrainerSelfAttendanceEmployees()
-          : await getTrainerAttendanceEmployees();
+        const response = await getTrainerAttendanceEmployees();
         if (response?.success === false) {
           throw new Error(
             response.message || "Unable to load attendance employees.",
           );
         }
         if (active) {
-          const employeeRows = getEmployeeRows(response);
-          setEmployees(employeeRows);
-          if (isTrainer) {
-            const self =
-              employeeRows.find((employee) => employee.isSelf) ||
-              employeeRows.find(
-                (employee) =>
-                  String(employee._id || employee.id || "") ===
-                  String(currentUser._id || currentUser.id || ""),
-              );
-            setSelectedUserId(String(self?._id || self?.id || ""));
-          }
+          setEmployees(getEmployeeRows(response));
         }
       } catch (requestError) {
         if (active) {
@@ -190,14 +173,9 @@ const TlAttendance = () => {
     return () => {
       active = false;
     };
-  }, [currentUser._id, currentUser.id, isTrainer]);
+  }, []);
 
   const fetchRecords = useCallback(async () => {
-    if (isTrainer && !selectedUserId) {
-      setAttendanceLogs([]);
-      setLoading(false);
-      return;
-    }
     if (!selectedDate) return;
     const [year, monthNumber, day] = selectedDate.split("-");
     const month = MONTHS[Number(monthNumber) - 1];
@@ -217,9 +195,7 @@ const TlAttendance = () => {
       };
       if (selectedUserId) params.userId = selectedUserId;
 
-      const response = isTrainer
-        ? await getTrainerAttendanceRecords(params)
-        : await getAttendanceRecords(params);
+      const response = await getAttendanceRecords(params);
       if (response?.success === false) {
         throw new Error(response.message || "Unable to load attendance records.");
       }
@@ -234,7 +210,7 @@ const TlAttendance = () => {
     } finally {
       setLoading(false);
     }
-  }, [isTrainer, selectedDate, selectedUserId]);
+  }, [selectedDate, selectedUserId]);
 
   useEffect(() => {
     Promise.resolve().then(fetchRecords);
@@ -243,16 +219,10 @@ const TlAttendance = () => {
   const handleOpenCorrection = (record) => {
     setCorrectionRecord(record);
     setCorrectionForm({
-      punchInTime: toDateTimeInput(
-        record.punchInTime,
-        selectedDate,
-        record.time,
-      ),
-      punchOutTime: toDateTimeInput(
-        record.punchOutTime,
-        selectedDate,
-        record.punchOutFormattedTime,
-      ),
+      attendanceStatus:
+        record.attendanceStatus === "absent" ? "absent" : "present",
+      punchInTime: toTimeInput(record.punchInTime),
+      punchOutTime: toTimeInput(record.punchOutTime),
     });
     setError("");
     setSuccess("");
@@ -260,44 +230,77 @@ const TlAttendance = () => {
 
   const handleCorrectionSubmit = async (event) => {
     event.preventDefault();
-    if (!correctionRecord?._id || !correctionForm.punchInTime) {
-      setError("Punch-in date and time are required for correction.");
-      return;
+    const { attendanceStatus, punchInTime, punchOutTime } = correctionForm;
+    const userId = String(getUser(correctionRecord)._id || "");
+    if (!userId) return;
+    if (attendanceStatus === "present" && punchOutTime) {
+      if (!punchInTime || punchOutTime < punchInTime) {
+        setError("Punch-out needs an earlier punch-in time.");
+        return;
+      }
     }
 
-    const correction = {
-      punchInTime: new Date(correctionForm.punchInTime).toISOString(),
-      punchOutTime: correctionForm.punchOutTime
-        ? new Date(correctionForm.punchOutTime).toISOString()
-        : null,
-    };
+    const correction = { userId, date: selectedDate, attendanceStatus };
+    // Send only the times that changed, so selfies and seconds are kept.
+    if (attendanceStatus === "present") {
+      Object.entries({ punchInTime, punchOutTime }).forEach(([key, value]) => {
+        if (value !== toTimeInput(correctionRecord[key])) {
+          correction[key] = value
+            ? `${selectedDate}T${value}:00+05:30`
+            : null;
+        }
+      });
+    }
 
     setSavingCorrection(true);
     setError("");
     setSuccess("");
     try {
-      const response = await correctTrainerAttendance(
-        correctionRecord._id,
-        correction,
-      );
+      const response = await saveTrainerAttendance(correction);
       if (response?.success === false) {
-        throw new Error(response.message || "Unable to correct attendance.");
+        throw new Error(response.message || "Unable to save attendance.");
       }
       setCorrectionRecord(null);
-      setSuccess(response?.message || "Attendance corrected successfully.");
+      setSuccess(response?.message || "Attendance saved.");
       await fetchRecords();
     } catch (requestError) {
       setError(
         requestError?.response?.data?.message ||
           requestError?.message ||
-          "Unable to correct attendance.",
+          "Unable to save attendance.",
       );
     } finally {
       setSavingCorrection(false);
     }
   };
 
-  const filteredLogs = attendanceLogs.filter((log) => {
+  // One row per staff member, including those with no record for the date.
+  const recordsByUser = new Map(
+    attendanceLogs.map((record) => [String(getUser(record)._id), record]),
+  );
+  const rows = isTrainer
+    ? employees
+        .filter((person) => {
+          const id = String(person._id);
+          if (selectedUserId) return id === selectedUserId;
+          return person.isActive !== false || recordsByUser.has(id);
+        })
+        .map((person) => {
+          const record = recordsByUser.get(String(person._id)) || {
+            _id: `missing-${person._id}`,
+          };
+          return {
+            ...record,
+            userId: person,
+            status: getRecordStatus(record),
+          };
+        })
+    : attendanceLogs.map((record) => ({
+        ...record,
+        status: getRecordStatus(record),
+      }));
+
+  const filteredLogs = rows.filter((log) => {
     const user = getUser(log);
     const query = searchTerm.toLowerCase();
     const matchesSearch = [
@@ -307,17 +310,12 @@ const TlAttendance = () => {
       user.email,
     ].some((value) => String(value || "").toLowerCase().includes(query));
     const matchesStatus =
-      filterStatus === "all" ||
-      String(log.status || "").toLowerCase().includes(filterStatus);
+      filterStatus === "all" || log.status.toLowerCase() === filterStatus;
     return matchesSearch && matchesStatus;
   });
 
-  const punchedInCount = attendanceLogs.filter((record) =>
-    String(record.status || "").toLowerCase().includes("punched-in"),
-  ).length;
-  const punchedOutCount = attendanceLogs.filter((record) =>
-    String(record.status || "").toLowerCase().includes("punched-out"),
-  ).length;
+  const punchedInCount = rows.filter((r) => r.status === "punched-in").length;
+  const punchedOutCount = rows.filter((r) => r.status === "punched-out").length;
 
   const selectedEmployee = employees.find(
     (employee) =>
@@ -343,7 +341,7 @@ const TlAttendance = () => {
       <Sidebar role="trainer" />
       <div className="flex min-w-0 flex-1 flex-col">
         <Topbar
-          title={isTrainer ? "My Attendance" : "Team Attendance Monitoring"}
+          title="Team Attendance"
           role={isTrainer ? "trainer" : "admin"}
         />
         <main className="flex-1 space-y-6 overflow-y-auto p-6 sm:p-8">
@@ -375,10 +373,10 @@ const TlAttendance = () => {
             <div className="flex items-center justify-between rounded-3xl border border-slate-100 bg-white p-5 shadow-sm">
               <div>
                 <span className="text-xs font-medium text-slate-400">
-                  Attendance Records
+                  Staff Listed
                 </span>
                 <h3 className="mt-1 font-mono text-2xl font-bold text-slate-900">
-                  {attendanceLogs.length}
+                  {rows.length}
                 </h3>
                 <p className="mt-1 text-[11px] text-slate-400">
                   For {selectedDate}
@@ -403,31 +401,20 @@ const TlAttendance = () => {
           <section className="space-y-4 rounded-3xl border border-slate-100 bg-white p-5 shadow-sm">
             <div className="grid gap-3 md:grid-cols-[1fr_1fr_auto] md:items-end">
               <label className="space-y-1.5 text-xs font-bold text-slate-700">
-                <span>{isTrainer ? "Trainer" : "Employee / trainer"}</span>
+                <span>Employee / trainer</span>
                 <select
                   value={selectedUserId}
-                  onChange={(event) =>
-                    !isTrainer && setSelectedUserId(event.target.value)
-                  }
+                  onChange={(event) => setSelectedUserId(event.target.value)}
                   disabled={loadingEmployees}
                   className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-medium outline-none focus:border-emerald-500 disabled:opacity-60"
                 >
-                  {!isTrainer && (
-                    <option value="">All employees + trainer</option>
-                  )}
+                  <option value="">All staff</option>
                   {employees.map((employee) => {
                     const id = String(employee._id || employee.id || "");
-                    const isCurrentTrainer =
-                      employee.isSelf ||
-                      id === String(currentUser._id || currentUser.id || "") ||
-                      employee.isTrainer ||
-                      ["trainer", "tl"].includes(
-                        String(employee.role || "").toLowerCase(),
-                      );
                     return (
                       <option key={id} value={id}>
                         {employee.name || employee.email}
-                        {isCurrentTrainer ? " (Trainer / You)" : ""}
+                        {employee.isSelf ? " (You)" : ""}
                       </option>
                     );
                   })}
@@ -470,6 +457,7 @@ const TlAttendance = () => {
                   { label: "All Logs", value: "all" },
                   { label: "Punched In", value: "punched-in" },
                   { label: "Punched Out", value: "punched-out" },
+                  { label: "Not Punched In", value: "not punched in" },
                 ].map((status) => (
                   <button
                     key={status.value}
@@ -530,8 +518,7 @@ const TlAttendance = () => {
                         user.name || user.email ? user : selectedEmployee || user;
                       const status = record.status || "unknown";
                       const isCurrentTrainer =
-                        isTrainer ||
-                        record.isSelf ||
+                        user.isSelf ||
                         String(user._id || user.id || "") ===
                           String(currentUser._id || currentUser.id || "");
                       const punchInSelfie =
@@ -542,12 +529,7 @@ const TlAttendance = () => {
                         record.punchOutImage ||
                         record.punchOutSelfie ||
                         record.punchOutImageUrl;
-                      const date =
-                        record.fullDateString ||
-                        `${record.day ? `${record.day}, ` : ""}${
-                          record.month || ""
-                        } ${record.date || ""} ${record.year || ""}`.trim() ||
-                        selectedDate;
+                      const date = record.fullDateString || selectedDate;
                       return (
                         <tr
                           key={record._id}
@@ -631,14 +613,16 @@ const TlAttendance = () => {
                             </span>
                           </td>
                           <td className="py-3.5 text-right">
-                            <button
-                              type="button"
-                              onClick={() => handleOpenCorrection(record)}
-                              className="inline-flex items-center gap-1 rounded-lg border border-amber-200 px-2.5 py-1.5 text-[10px] font-bold text-amber-700 hover:bg-amber-50"
-                            >
-                              <Pencil className="h-3 w-3" />
-                              Correct
-                            </button>
+                            {isTrainer && (
+                              <button
+                                type="button"
+                                onClick={() => handleOpenCorrection(record)}
+                                className="inline-flex items-center gap-1 rounded-lg border border-amber-200 px-2.5 py-1.5 text-[10px] font-bold text-amber-700 hover:bg-amber-50"
+                              >
+                                <Pencil className="h-3 w-3" />
+                                Edit
+                              </button>
+                            )}
                           </td>
                         </tr>
                       );
@@ -660,7 +644,7 @@ const TlAttendance = () => {
             <div className="flex items-start justify-between gap-4">
               <div>
                 <h2 className="text-lg font-bold text-slate-900">
-                  Correct attendance
+                  Edit attendance
                 </h2>
                 <p className="mt-1 text-xs text-slate-500">
                   {getUser(correctionRecord).name ||
@@ -681,45 +665,68 @@ const TlAttendance = () => {
               </button>
             </div>
 
-            <p className="rounded-xl bg-amber-50 p-3 text-xs text-amber-800">
-              Only this existing record will be corrected. No attendance record
-              will be created if one is missing.
-            </p>
+            {error && (
+              <p
+                role="alert"
+                className="rounded-xl bg-rose-50 p-3 text-xs font-medium text-rose-700"
+              >
+                {error}
+              </p>
+            )}
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              <label className="space-y-1.5 text-xs font-bold text-slate-700">
-                Punch in
-                <input
-                  type="datetime-local"
-                  required
-                  value={correctionForm.punchInTime}
-                  onChange={(event) =>
-                    setCorrectionForm((current) => ({
-                      ...current,
-                      punchInTime: event.target.value,
-                    }))
-                  }
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-xs font-medium outline-none focus:border-emerald-500"
-                />
-              </label>
-              <label className="space-y-1.5 text-xs font-bold text-slate-700">
-                Punch out
-                <input
-                  type="datetime-local"
-                  value={correctionForm.punchOutTime}
-                  onChange={(event) =>
-                    setCorrectionForm((current) => ({
-                      ...current,
-                      punchOutTime: event.target.value,
-                    }))
-                  }
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-xs font-medium outline-none focus:border-emerald-500"
-                />
-                <span className="block font-normal text-slate-400">
-                  Leave blank if no punch-out should be recorded.
-                </span>
-              </label>
-            </div>
+            <label className="block space-y-1.5 text-xs font-bold text-slate-700">
+              Attendance
+              <select
+                value={correctionForm.attendanceStatus}
+                onChange={(event) =>
+                  setCorrectionForm((current) => ({
+                    ...current,
+                    attendanceStatus: event.target.value,
+                  }))
+                }
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-medium outline-none focus:border-emerald-500"
+              >
+                <option value="present">Present</option>
+                <option value="absent">Absent</option>
+              </select>
+            </label>
+
+            {correctionForm.attendanceStatus === "present" ? (
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className="space-y-1.5 text-xs font-bold text-slate-700">
+                  Punch in (optional)
+                  <input
+                    type="time"
+                    value={correctionForm.punchInTime}
+                    onChange={(event) =>
+                      setCorrectionForm((current) => ({
+                        ...current,
+                        punchInTime: event.target.value,
+                      }))
+                    }
+                    className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-xs font-medium outline-none focus:border-emerald-500"
+                  />
+                </label>
+                <label className="space-y-1.5 text-xs font-bold text-slate-700">
+                  Punch out (optional)
+                  <input
+                    type="time"
+                    value={correctionForm.punchOutTime}
+                    onChange={(event) =>
+                      setCorrectionForm((current) => ({
+                        ...current,
+                        punchOutTime: event.target.value,
+                      }))
+                    }
+                    className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-xs font-medium outline-none focus:border-emerald-500"
+                  />
+                </label>
+              </div>
+            ) : (
+              <p className="rounded-xl bg-amber-50 p-3 text-xs text-amber-800">
+                Marking absent removes this day&apos;s punch times and selfies.
+              </p>
+            )}
 
             <div className="flex justify-end gap-2">
               <button
@@ -732,7 +739,7 @@ const TlAttendance = () => {
               </button>
               <button
                 type="submit"
-                disabled={savingCorrection || !correctionForm.punchInTime}
+                disabled={savingCorrection}
                 className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {savingCorrection ? (
@@ -740,7 +747,7 @@ const TlAttendance = () => {
                 ) : (
                   <Save className="h-4 w-4" />
                 )}
-                Save correction
+                Save attendance
               </button>
             </div>
           </form>

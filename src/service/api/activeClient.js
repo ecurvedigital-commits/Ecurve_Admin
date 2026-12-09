@@ -10,10 +10,15 @@ export const getAdminActiveClientsWithPromises = async () => {
   return response.data;
 };
 
-export const addActiveClientPromise = async (clientId, promise, lastDate) => {
+export const addActiveClientPromise = async (
+  clientId,
+  promise,
+  dates,
+  assigneeId,
+) => {
   const response = await api.post(
     `/active-clients/${encodeURIComponent(clientId)}/promises`,
-    { promise, lastDate },
+    { promise, dates, assigneeId },
   );
   return response.data;
 };

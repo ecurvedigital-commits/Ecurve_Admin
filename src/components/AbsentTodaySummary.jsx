@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { AlertCircle, CalendarDays, Loader2, Users } from "lucide-react";
 import { getAbsentToday } from "../service/api/attendance";
+import { getRoleLabel } from "../utils/roleLabel";
 
 const getAttendanceOverview = (response) => {
   const candidates = [
@@ -80,7 +81,7 @@ const AbsentTodaySummary = () => {
 
   return (
     <section
-      aria-label="Today's absent employees"
+      aria-label="Today's absent staff"
       className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -92,7 +93,7 @@ const AbsentTodaySummary = () => {
             </h2>
           </div>
           <p className="mt-1 text-xs text-slate-500">
-            Active employees who have not punched in today
+            Active staff of every role who have not punched in today
           </p>
         </div>
         {overview?.isWorkingDay != null && (
@@ -131,7 +132,7 @@ const AbsentTodaySummary = () => {
           <p className="text-2xl font-black text-slate-900">
             {overview.isWorkingDay === false ? 0 : absentCount}
             <span className="ml-2 text-xs font-semibold text-slate-500">
-              absent {absentCount === 1 ? "employee" : "employees"}
+              absent staff
             </span>
           </p>
           {overview.isWorkingDay === false ? (
@@ -139,22 +140,33 @@ const AbsentTodaySummary = () => {
               Today is a non-working day, so absences are not counted.
             </p>
           ) : absentEmployees.length > 0 ? (
-            <ul className="mt-3 flex flex-wrap gap-2">
+            <ul className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
               {absentEmployees.map((employee, index) => {
                 const name = getEmployeeName(employee);
                 return (
                   <li
                     key={`${name}-${index}`}
-                    className="rounded-full bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700"
+                    className="rounded-xl border border-rose-100 bg-rose-50 px-3 py-2.5"
                   >
-                    {name}
+                    <p className="text-xs font-bold text-rose-800">{name}</p>
+                    <p className="mt-0.5 break-words text-[11px] text-slate-600">
+                      {[
+                        getRoleLabel(employee?.role),
+                        employee?.designation,
+                        employee?.department,
+                        employee?.phone,
+                        employee?.email,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </p>
                   </li>
                 );
               })}
             </ul>
           ) : (
             <p className="mt-2 text-xs text-slate-500">
-              No absent employees today.
+              No one is absent today.
             </p>
           )}
         </div>

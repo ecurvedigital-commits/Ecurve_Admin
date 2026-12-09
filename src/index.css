@@ -1,1 +1,19 @@
 @import "tailwindcss";
+
+.codebase-stat-orbit {
+  transform-box: view-box;
+  transform-origin: center;
+  animation: codebase-stat-orbit 7s linear infinite;
+}
+
+@keyframes codebase-stat-orbit {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .codebase-stat-orbit {
+    animation: none;
+  }
+}

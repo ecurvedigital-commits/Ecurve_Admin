@@ -1,0 +1,73 @@
+/* Slow moving accent line across the top of the card. */
+.motivation-accent {
+  background: linear-gradient(90deg, #0284c7, #6366f1, #0ea5e9, #0284c7);
+  background-size: 200% 100%;
+  animation: motivation-accent 4s linear infinite;
+}
+.motivation-live {
+  animation: motivation-live 1.6s ease-out infinite;
+}
+.motivation-quote {
+  animation: motivation-quote 5s ease both;
+}
+/* Dashes that keep flowing towards the target. */
+.motivation-flow {
+  background: repeating-linear-gradient(90deg, #94a3b8 0 8px, transparent 8px 14px);
+  animation: motivation-flow 0.9s linear infinite;
+}
+.motivation-next {
+  animation: motivation-next 1.6s ease-out infinite;
+}
+.motivation-track {
+  position: relative;
+  overflow: hidden;
+}
+.motivation-track::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgb(2 132 199 / 0.22), transparent);
+  transform: translateX(-100%);
+  animation: motivation-scan 2.4s ease-in-out infinite;
+}
+.motivation-arc {
+  transition: stroke-dashoffset 0.8s ease;
+}
+.motivation-orbit {
+  transform-origin: center;
+  animation: motivation-orbit 10s linear infinite;
+}
+
+@keyframes motivation-accent {
+  to { background-position: -200% 0; }
+}
+@keyframes motivation-live {
+  from { box-shadow: 0 0 0 0 rgb(217 119 6 / 0.6); }
+  to { box-shadow: 0 0 0 8px rgb(217 119 6 / 0); }
+}
+@keyframes motivation-quote {
+  0% { opacity: 0; transform: translateY(6px); }
+  10%, 90% { opacity: 1; transform: translateY(0); }
+  100% { opacity: 0; transform: translateY(-6px); }
+}
+@keyframes motivation-flow {
+  to { background-position: 14px 0; }
+}
+@keyframes motivation-next {
+  from { box-shadow: 0 0 0 0 rgb(2 132 199 / 0.55); }
+  to { box-shadow: 0 0 0 11px rgb(2 132 199 / 0); }
+}
+@keyframes motivation-scan {
+  to { transform: translateX(100%); }
+}
+@keyframes motivation-orbit {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .motivation,
+  .motivation *,
+  .motivation *::after {
+    animation: none !important;
+  }
+}

@@ -3,7 +3,7 @@ import { AlertCircle, CalendarDays, Loader2, Save, Target } from "lucide-react";
 import Sidebar from "../components/Sidebar";
 import Topbar from "../components/Topbar";
 import { ProjectOnboardingSummaryCard } from "../components/ProjectOnboardingSummary";
-import { normalizeProjectOnboardingSummary } from "../utils/projectOnboarding";
+import { PROJECT_CATEGORIES } from "../utils/projectCategories";
 import {
   getProjectOnboardingSummary,
   saveProjectOnboardingTarget,
@@ -14,11 +14,12 @@ const getIndiaToday = () =>
 
 const ProjectOnboardingAgenda = ({ role }) => {
   const isAdmin = role === "admin";
+  // Empty date: the server picks today for the current month.
   const [selectedDate, setSelectedDate] = useState(getIndiaToday);
   const [selectedMonth, setSelectedMonth] = useState(() =>
     getIndiaToday().slice(0, 7),
   );
-  const [targetProjects, setTargetProjects] = useState("");
+  const [targets, setTargets] = useState({});
   const [summary, setSummary] = useState(null);
   const [loadingSummary, setLoadingSummary] = useState(true);
   const [savingTarget, setSavingTarget] = useState(false);
@@ -43,10 +44,16 @@ const ProjectOnboardingAgenda = ({ role }) => {
           );
         }
         if (active) {
-          const normalized = normalizeProjectOnboardingSummary(response);
-          setSummary(normalized);
-          if (isAdmin && normalized.targetProjects != null) {
-            setTargetProjects(String(normalized.targetProjects));
+          setSummary(response?.data);
+          if (isAdmin) {
+            setTargets(
+              Object.fromEntries(
+                (response?.data?.categories || []).map((category) => [
+                  category.key,
+                  category.target ? String(category.target) : "",
+                ]),
+              ),
+            );
           }
         }
       } catch (requestError) {
@@ -70,9 +77,16 @@ const ProjectOnboardingAgenda = ({ role }) => {
 
   const handleSaveTarget = async (event) => {
     event.preventDefault();
-    const target = Number(targetProjects);
-    if (!selectedMonth || !Number.isInteger(target) || target < 0) {
-      setSaveError("Enter a valid whole-number monthly target (0 or more).");
+    const categoryTargets = Object.fromEntries(
+      PROJECT_CATEGORIES.map(({ key }) => [key, Number(targets[key] || 0)]),
+    );
+    const values = Object.values(categoryTargets);
+    if (
+      !selectedMonth ||
+      values.some((value) => !Number.isInteger(value) || value < 0) ||
+      !values.some((value) => value > 0)
+    ) {
+      setSaveError("Enter whole numbers, with at least one category above 0.");
       return;
     }
 
@@ -82,12 +96,11 @@ const ProjectOnboardingAgenda = ({ role }) => {
     try {
       const response = await saveProjectOnboardingTarget(
         selectedMonth,
-        target,
+        categoryTargets,
       );
       if (response?.success === false) {
         throw new Error(response.message || "Unable to save monthly target.");
       }
-      setTargetProjects(String(target));
       setSuccess(response?.message || "Monthly project target saved.");
       setLoadingSummary(true);
       setRefreshVersion((version) => version + 1);
@@ -104,6 +117,9 @@ const ProjectOnboardingAgenda = ({ role }) => {
 
   const handleMonthChange = (event) => {
     setSelectedMonth(event.target.value);
+    setSelectedDate("");
+    setTargets({});
+    setSummary(null);
     setSummaryError("");
     setSaveError("");
     setSuccess("");
@@ -158,6 +174,8 @@ const ProjectOnboardingAgenda = ({ role }) => {
               <input
                 type="date"
                 value={selectedDate}
+                min={`${selectedMonth}-01`}
+                max={`${selectedMonth}-31`}
                 onChange={handleDateChange}
                 className="w-full rounded-xl border border-slate-200 px-3 py-3 text-xs font-medium outline-none focus:border-sky-500"
               />
@@ -171,33 +189,59 @@ const ProjectOnboardingAgenda = ({ role }) => {
           {isAdmin && (
             <form
               onSubmit={handleSaveTarget}
-              className="grid gap-4 rounded-2xl border border-sky-100 bg-white p-5 shadow-sm sm:grid-cols-[1fr_auto] sm:items-end"
+              className="space-y-4 rounded-2xl border border-sky-100 bg-white p-5 shadow-sm"
             >
-              <label className="space-y-2 text-xs font-bold text-slate-700">
-                <span>Monthly project onboarding target</span>
-                <input
-                  type="number"
-                  min="0"
-                  step="1"
-                  required
-                  value={targetProjects}
-                  onChange={(event) => setTargetProjects(event.target.value)}
-                  placeholder="Enter target projects"
-                  className="w-full rounded-xl border border-slate-200 px-3 py-3 text-sm font-medium outline-none focus:border-sky-500"
-                />
-              </label>
-              <button
-                type="submit"
-                disabled={savingTarget || !selectedMonth}
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-sky-600 px-5 py-3 text-xs font-bold text-white transition hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {savingTarget ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Save className="h-4 w-4" />
-                )}
-                Save monthly target
-              </button>
+              <h2 className="text-sm font-bold text-slate-900">
+                Set targets for {selectedMonth || "the selected month"}
+              </h2>
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                {PROJECT_CATEGORIES.map(({ key, label }) => (
+                  <label
+                    key={key}
+                    className="space-y-2 text-xs font-bold text-slate-700"
+                  >
+                    <span>{label}</span>
+                    <input
+                      type="number"
+                      min="0"
+                      step="1"
+                      value={targets[key] || ""}
+                      onChange={(event) =>
+                        setTargets((current) => ({
+                          ...current,
+                          [key]: event.target.value,
+                        }))
+                      }
+                      placeholder="0"
+                      className="w-full rounded-xl border border-slate-200 px-3 py-3 text-sm font-medium outline-none focus:border-sky-500"
+                    />
+                  </label>
+                ))}
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-xs text-slate-500">
+                  Total:{" "}
+                  <strong className="text-slate-800">
+                    {PROJECT_CATEGORIES.reduce(
+                      (sum, { key }) => sum + Number(targets[key] || 0),
+                      0,
+                    )}
+                  </strong>{" "}
+                  projects. The daily target is split automatically.
+                </p>
+                <button
+                  type="submit"
+                  disabled={savingTarget || loadingSummary || !selectedMonth}
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-sky-600 px-5 py-3 text-xs font-bold text-white transition hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {savingTarget ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Save className="h-4 w-4" />
+                  )}
+                  Save monthly targets
+                </button>
+              </div>
             </form>
           )}
 

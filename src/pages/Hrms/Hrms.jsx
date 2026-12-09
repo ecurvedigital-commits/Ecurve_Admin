@@ -24,7 +24,7 @@ import {
   getHrmsYearlyReport,
 } from "../../service/api/hrms";
 import {
-  correctTrainerAttendance,
+  saveTrainerAttendance,
   getAttendanceRecords,
   getTrainerAttendanceEmployees,
 } from "../../service/api/attendance";
@@ -142,6 +142,7 @@ const Hrms = () => {
   const [correctionDay, setCorrectionDay] = useState(null);
   const [correctionRecord, setCorrectionRecord] = useState(null);
   const [correctionForm, setCorrectionForm] = useState({
+    attendanceStatus: "present",
     punchInTime: "",
     punchOutTime: "",
   });
@@ -277,7 +278,11 @@ const Hrms = () => {
 
     setCorrectionDay(dayNum);
     setCorrectionRecord(null);
-    setCorrectionForm({ punchInTime: "", punchOutTime: "" });
+    setCorrectionForm({
+      attendanceStatus: "present",
+      punchInTime: "",
+      punchOutTime: "",
+    });
     setCorrectionError("");
     setCorrectionNotice("");
     setLoadingCorrection(true);
@@ -302,22 +307,18 @@ const Hrms = () => {
           return String(userId || "") === String(selectedEmp._id);
         }) || (rows.length === 1 ? rows[0] : null);
 
-      if (!matchingRecord?._id) {
-        setCorrectionError(
-          "No attendance record exists for this employee and date. Only existing records can be corrected.",
-        );
-        return;
-      }
-
-      setCorrectionRecord(matchingRecord);
+      // A day without a record can still be marked, so this is never null here.
+      setCorrectionRecord(matchingRecord || {});
       setCorrectionForm({
+        attendanceStatus:
+          matchingRecord?.attendanceStatus === "absent" ? "absent" : "present",
         punchInTime: toTimeInput(
-          matchingRecord.punchInTime,
-          matchingRecord.time || matchingRecord.inTime,
+          matchingRecord?.punchInTime,
+          matchingRecord?.time || matchingRecord?.inTime,
         ),
         punchOutTime: toTimeInput(
-          matchingRecord.punchOutTime,
-          matchingRecord.punchOutFormattedTime || matchingRecord.outTime,
+          matchingRecord?.punchOutTime,
+          matchingRecord?.punchOutFormattedTime || matchingRecord?.outTime,
         ),
       });
     } catch (error) {
@@ -333,8 +334,14 @@ const Hrms = () => {
 
   const handleSaveCorrection = async (event) => {
     event.preventDefault();
-    if (!correctionRecord?._id || !correctionForm.punchInTime) {
-      setCorrectionError("Punch-in date and time are required.");
+    if (!correctionRecord) return;
+    const { attendanceStatus, punchInTime, punchOutTime } = correctionForm;
+    if (
+      attendanceStatus === "present" &&
+      punchOutTime &&
+      (!punchInTime || punchOutTime < punchInTime)
+    ) {
+      setCorrectionError("Punch-out needs an earlier punch-in time.");
       return;
     }
 
@@ -344,16 +351,22 @@ const Hrms = () => {
       const date = `${year}-${String(month + 1).padStart(2, "0")}-${String(
         correctionDay,
       ).padStart(2, "0")}`;
-      const response = await correctTrainerAttendance(correctionRecord._id, {
-        punchInTime: new Date(
-          `${date}T${correctionForm.punchInTime}`,
-        ).toISOString(),
-        punchOutTime: correctionForm.punchOutTime
-          ? new Date(
-              `${date}T${correctionForm.punchOutTime}`,
-            ).toISOString()
-          : null,
-      });
+      const correction = {
+        userId: selectedEmp._id,
+        date,
+        attendanceStatus,
+      };
+      // Send only the times that changed, so selfies and seconds are kept.
+      if (attendanceStatus === "present") {
+        Object.entries({ punchInTime, punchOutTime }).forEach(
+          ([key, value]) => {
+            if (value !== toTimeInput(correctionRecord[key])) {
+              correction[key] = value ? `${date}T${value}:00+05:30` : null;
+            }
+          },
+        );
+      }
+      const response = await saveTrainerAttendance(correction);
       if (response?.success === false) {
         throw new Error(response.message || "Unable to correct attendance.");
       }
@@ -1142,7 +1155,7 @@ const Hrms = () => {
                   id="attendance-correction-title"
                   className="text-base font-bold text-slate-900"
                 >
-                  Correct Attendance
+                  Edit Attendance
                 </h2>
                 <p className="mt-1 text-xs text-slate-500">
                   {selectedEmp?.name} · {correctionDay} {MONTHS[month]} {year}
@@ -1179,18 +1192,42 @@ const Hrms = () => {
 
                 {correctionRecord && (
                   <>
+                    <label className="block space-y-1.5">
+                      <span className="block text-xs font-semibold text-slate-700">
+                        Attendance
+                      </span>
+                      <select
+                        value={correctionForm.attendanceStatus}
+                        onChange={(event) =>
+                          setCorrectionForm((current) => ({
+                            ...current,
+                            attendanceStatus: event.target.value,
+                          }))
+                        }
+                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-sky-500"
+                      >
+                        <option value="present">Present</option>
+                        <option value="absent">Absent</option>
+                      </select>
+                    </label>
                     <p className="rounded-xl bg-sky-50 px-3 py-2.5 text-xs text-sky-800">
-                      Set the times for this date. Leaving punch-out blank
-                      clears the punch-out time.
+                      {correctionForm.attendanceStatus === "present"
+                        ? "Punch times are optional."
+                        : "Marking absent removes this day's punch times and selfies."}
                     </p>
-                    <div className="grid gap-4 sm:grid-cols-2">
+                    <div
+                      className={`grid gap-4 sm:grid-cols-2 ${
+                        correctionForm.attendanceStatus === "absent"
+                          ? "hidden"
+                          : ""
+                      }`}
+                    >
                       <label className="space-y-1.5">
                         <span className="block text-xs font-semibold text-slate-700">
                           Punch-in time
                         </span>
                         <input
                           type="time"
-                          required
                           value={correctionForm.punchInTime}
                           onChange={(event) =>
                             setCorrectionForm((current) => ({
@@ -1235,7 +1272,7 @@ const Hrms = () => {
                   {correctionRecord && (
                     <button
                       type="submit"
-                      disabled={savingCorrection || !correctionForm.punchInTime}
+                      disabled={savingCorrection}
                       className="inline-flex items-center gap-2 rounded-xl bg-sky-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-60"
                     >
                       {savingCorrection ? (
@@ -1243,7 +1280,7 @@ const Hrms = () => {
                       ) : (
                         <Save className="h-3.5 w-3.5" />
                       )}
-                      Save correction
+                      Save attendance
                     </button>
                   )}
                 </div>

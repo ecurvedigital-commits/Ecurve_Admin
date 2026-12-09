@@ -21,7 +21,9 @@ import {
   getActiveClientPromises,
   updateActiveClientPromise,
 } from "../../service/api/activeClient";
-import { getClientProjects } from "../../service/api/clientProject";
+import { getAdminActiveClientsWithPromises } from "../../service/api/activeClient";
+import { getPromiseAssignees } from "../../service/api/clientPromise";
+import ClientPromisesBoard from "../../components/ClientPromisesBoard";
 
 const getRows = (response) => {
   if (Array.isArray(response)) return response;
@@ -65,6 +67,105 @@ const formatDate = (value) => {
   });
 };
 
+const getPromiseDates = (promise) =>
+  Array.isArray(promise?.dates) && promise.dates.length > 0
+    ? promise.dates
+    : promise?.lastDate
+      ? [String(promise.lastDate).slice(0, 10)]
+      : [];
+
+const addDays = (value, days) => {
+  const date = new Date(`${value}T00:00:00.000Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+};
+
+// Picks one day, or a consecutive range ("3-4-5"), and shows the chosen days as chips.
+const DatesEditor = ({ dates, onChange }) => {
+  const [single, setSingle] = useState("");
+  const [rangeEnd, setRangeEnd] = useState("");
+
+  const addDates = (list) => {
+    if (list.length === 0) return;
+    onChange([...new Set([...dates, ...list])].sort());
+  };
+
+  const handleAdd = () => {
+    if (!isValidDateOnly(single)) return;
+    if (rangeEnd) {
+      if (!isValidDateOnly(rangeEnd) || rangeEnd < single) return;
+      const list = [];
+      for (let day = single, guard = 0; day <= rangeEnd && guard < 62; guard += 1) {
+        list.push(day);
+        day = addDays(day, 1);
+      }
+      addDates(list);
+    } else {
+      addDates([single]);
+    }
+    setSingle("");
+    setRangeEnd("");
+  };
+
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+        <label className="block flex-1 space-y-1">
+          <span className="text-[11px] font-semibold text-slate-600">Date</span>
+          <input
+            type="date"
+            value={single}
+            onChange={(event) => setSingle(event.target.value)}
+            className="w-full rounded-lg border border-slate-200 px-2.5 py-2 text-xs outline-none focus:border-sky-500"
+          />
+        </label>
+        <label className="block flex-1 space-y-1">
+          <span className="text-[11px] font-semibold text-slate-600">
+            Till date (optional, for consecutive days)
+          </span>
+          <input
+            type="date"
+            value={rangeEnd}
+            min={single || undefined}
+            onChange={(event) => setRangeEnd(event.target.value)}
+            className="w-full rounded-lg border border-slate-200 px-2.5 py-2 text-xs outline-none focus:border-sky-500"
+          />
+        </label>
+        <button
+          type="button"
+          onClick={handleAdd}
+          disabled={!single}
+          className="inline-flex items-center justify-center gap-1 rounded-lg bg-slate-800 px-3 py-2 text-[11px] font-bold text-white hover:bg-slate-900 disabled:opacity-40"
+        >
+          <Plus className="h-3.5 w-3.5" />
+          Add
+        </button>
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        {dates.length === 0 ? (
+          <span className="text-[11px] text-slate-400">No dates added yet.</span>
+        ) : (
+          dates.map((date) => (
+            <span
+              key={date}
+              className="inline-flex items-center gap-1 rounded-md bg-sky-50 px-2 py-1 text-[11px] font-bold text-sky-800"
+            >
+              {formatDate(date)}
+              <button
+                type="button"
+                aria-label={`Remove ${date}`}
+                onClick={() => onChange(dates.filter((item) => item !== date))}
+              >
+                <X className="h-3 w-3" />
+              </button>
+            </span>
+          ))
+        )}
+      </div>
+    </div>
+  );
+};
+
 const getErrorMessage = (error, fallback) =>
   error?.response?.data?.message || error?.message || fallback;
 
@@ -72,7 +173,8 @@ const AdminClientPromises = () => {
   const [clientProjects, setClientProjects] = useState([]);
   const [selectedClientId, setSelectedClientId] = useState("");
   const [promises, setPromises] = useState([]);
-  const [draft, setDraft] = useState({ promise: "", lastDate: "" });
+  const [draft, setDraft] = useState({ promise: "", dates: [], assigneeId: "" });
+  const [assignees, setAssignees] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [loadingPromises, setLoadingPromises] = useState(false);
@@ -94,7 +196,7 @@ const AdminClientPromises = () => {
     setError("");
 
     try {
-      const response = await getClientProjects();
+      const response = await getAdminActiveClientsWithPromises();
       if (response?.success === false) {
         throw new Error(response.message || "Unable to load active clients.");
       }
@@ -109,6 +211,9 @@ const AdminClientPromises = () => {
 
   useEffect(() => {
     Promise.resolve().then(() => loadClientProjects());
+    getPromiseAssignees()
+      .then((response) => setAssignees(response?.data || []))
+      .catch(() => setAssignees([]));
   }, [loadClientProjects]);
 
   const loadClientPromises = async (clientId) => {
@@ -134,7 +239,7 @@ const AdminClientPromises = () => {
     setEditingPromise(null);
     setError("");
     setSuccess("");
-    setDraft({ promise: "", lastDate: "" });
+    setDraft((current) => ({ ...current, promise: "", dates: [] }));
     if (clientId) loadClientPromises(clientId);
   };
 
@@ -149,8 +254,8 @@ const AdminClientPromises = () => {
       setError("Enter the promise details before saving.");
       return;
     }
-    if (!isValidDateOnly(draft.lastDate)) {
-      setError("Choose a valid date in YYYY-MM-DD format.");
+    if (draft.dates.length === 0) {
+      setError("Add at least one date for this promise.");
       return;
     }
 
@@ -161,13 +266,14 @@ const AdminClientPromises = () => {
       const response = await addActiveClientPromise(
         selectedClientId,
         promise,
-        draft.lastDate,
+        draft.dates,
+        draft.assigneeId || undefined,
       );
       if (response?.success === false) {
         throw new Error(response.message || "Unable to create this promise.");
       }
       setSuccess(response?.message || "Promise created.");
-      setDraft({ promise: "", lastDate: "" });
+      setDraft({ promise: "", dates: [], assigneeId: "" });
       await loadClientPromises(selectedClientId);
     } catch (requestError) {
       setError(getErrorMessage(requestError, "Unable to create this promise."));
@@ -180,9 +286,9 @@ const AdminClientPromises = () => {
     setEditingPromise({
       id: getPromiseId(item),
       originalText: getPromiseText(item),
-      originalDate: String(item?.lastDate || "").slice(0, 10),
+      originalDates: getPromiseDates(item),
       text: getPromiseText(item),
-      lastDate: String(item?.lastDate || "").slice(0, 10),
+      dates: getPromiseDates(item),
     });
     setError("");
     setSuccess("");
@@ -199,12 +305,12 @@ const AdminClientPromises = () => {
     }
     const updates = {};
     if (text !== editingPromise.originalText) updates.promise = text;
-    if (editingPromise.lastDate !== editingPromise.originalDate) {
-      if (!isValidDateOnly(editingPromise.lastDate)) {
-        setError("Choose a valid date in YYYY-MM-DD format.");
+    if (editingPromise.dates.join() !== editingPromise.originalDates.join()) {
+      if (editingPromise.dates.length === 0) {
+        setError("A promise needs at least one date.");
         return;
       }
-      updates.lastDate = editingPromise.lastDate;
+      updates.dates = editingPromise.dates;
     }
     if (Object.keys(updates).length === 0) {
       setEditingPromise(null);
@@ -329,7 +435,7 @@ const AdminClientPromises = () => {
                     <option value="">Choose a client</option>
                     {clientProjects.map((client) => (
                       <option key={getClientId(client)} value={getClientId(client)}>
-                        {client.clientName} — {client.projectName}
+                        {client.clientName} | Project: {client.projectName || "—"}
                       </option>
                     ))}
                   </select>
@@ -407,22 +513,12 @@ const AdminClientPromises = () => {
                                       }
                                       className="w-full resize-y rounded-lg border border-slate-200 px-2.5 py-2 text-sm outline-none focus:border-sky-500"
                                     />
-                                    <label className="block space-y-1">
-                                      <span className="text-[11px] font-semibold text-slate-600">
-                                        Last date (optional)
-                                      </span>
-                                      <input
-                                        type="date"
-                                        value={editingPromise.lastDate}
-                                        onChange={(event) =>
-                                          setEditingPromise({
-                                            ...editingPromise,
-                                            lastDate: event.target.value,
-                                          })
-                                        }
-                                        className="w-full rounded-lg border border-slate-200 px-2.5 py-2 text-xs outline-none focus:border-sky-500"
-                                      />
-                                    </label>
+                                    <DatesEditor
+                                      dates={editingPromise.dates}
+                                      onChange={(dates) =>
+                                        setEditingPromise({ ...editingPromise, dates })
+                                      }
+                                    />
                                     <div className="flex gap-2">
                                       <button
                                         type="submit"
@@ -448,15 +544,23 @@ const AdminClientPromises = () => {
                                   <div className="flex items-start justify-between gap-3">
                                     <span className="flex min-w-0 items-start gap-2 text-sm text-slate-700">
                                       <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
-                                      <span className="break-words">
-                                        {getPromiseText(item)}
+                                      <span className="min-w-0">
+                                        <span className="block break-words">
+                                          {getPromiseText(item)}
+                                        </span>
+                                        <span className="mt-1 block text-[11px] font-medium text-slate-500">
+                                          {item?.assignedTo
+                                            ? `Assigned to ${item.assignedTo.name} (${item.assignedTo.role})`
+                                            : "Not assigned yet"}
+                                          {item?.status === "completed" && " · Completed"}
+                                        </span>
                                       </span>
                                     </span>
                                     <div className="flex shrink-0 items-center gap-2">
-                                      {item?.lastDate && (
+                                      {getPromiseDates(item).length > 0 && (
                                         <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500">
                                           <CalendarDays className="h-3.5 w-3.5" />
-                                          {formatDate(item.lastDate)}
+                                          {getPromiseDates(item).map(formatDate).join(", ")}
                                         </span>
                                       )}
                                       {promiseId && (
@@ -509,20 +613,29 @@ const AdminClientPromises = () => {
                         placeholder="Describe the commitment for this client"
                         className="w-full resize-y rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-800 outline-none transition focus:border-sky-500 focus:ring-4 focus:ring-sky-500/10"
                       />
+                      <DatesEditor
+                        dates={draft.dates}
+                        onChange={(dates) => setDraft({ ...draft, dates })}
+                      />
                       <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
                         <label className="block flex-1 space-y-1.5">
                           <span className="text-xs font-semibold text-slate-700">
-                            Last date
+                            Assign to (optional — trainers can assign later)
                           </span>
-                          <input
-                            type="date"
-                            required
-                            value={draft.lastDate}
+                          <select
+                            value={draft.assigneeId}
                             onChange={(event) =>
-                              setDraft({ ...draft, lastDate: event.target.value })
+                              setDraft({ ...draft, assigneeId: event.target.value })
                             }
-                            className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-800 outline-none focus:border-sky-500"
-                          />
+                            className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-800 outline-none focus:border-sky-500"
+                          >
+                            <option value="">Leave unassigned (trainer will assign)</option>
+                            {assignees.map((user) => (
+                              <option key={user._id} value={user._id}>
+                                {user.name} — {user.role === "admin" ? "Myself (admin)" : user.role}
+                              </option>
+                            ))}
+                          </select>
                         </label>
                         <button
                           type="submit"
@@ -538,7 +651,7 @@ const AdminClientPromises = () => {
                         </button>
                       </div>
                       <p className="text-[11px] text-slate-400">
-                        Date is sent to the API in YYYY-MM-DD format.
+                        Add every day the promise must be worked on — e.g. 3, 4 and 5 for three days in a row.
                       </p>
                     </form>
                   </div>
@@ -550,6 +663,12 @@ const AdminClientPromises = () => {
               )}
             </>
           )}
+
+          <ClientPromisesBoard
+            key={`board-${success}`}
+            role="admin"
+            title="All client promises & assignments"
+          />
         </main>
       </div>
       <ConfirmModal

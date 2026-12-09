@@ -12,10 +12,10 @@ export const getProjectOnboardingSummary = async (role, month, date) => {
   return response.data;
 };
 
-export const saveProjectOnboardingTarget = async (month, targetProjects) => {
+export const saveProjectOnboardingTarget = async (month, categoryTargets) => {
   const response = await api.put(
     `/admin/project-onboarding-targets/${encodeURIComponent(month)}`,
-    { targetProjects },
+    { categoryTargets },
   );
   return response.data;
 };

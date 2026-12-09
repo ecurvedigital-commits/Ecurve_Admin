@@ -1,0 +1,61 @@
+/* The origin is the centre of the 640x360 viewBox used by TargetDonutChart. */
+.donut-slice,
+.donut-sweep,
+.donut-orbit {
+  transform-box: view-box;
+  transform-origin: 320px 180px;
+}
+.donut-slice {
+  animation: donut-wave 3.2s ease-in-out infinite;
+}
+.donut-sweep {
+  pointer-events: none;
+  animation: donut-spin 3.2s linear infinite;
+}
+.donut-orbit {
+  animation: donut-spin 18s linear infinite;
+}
+.donut-orbit-reverse {
+  animation-direction: reverse;
+}
+.donut-ping {
+  pointer-events: none;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: donut-ping 1.6s ease-out infinite;
+}
+.donut-value {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: donut-breathe 2s ease-in-out infinite;
+}
+
+@keyframes donut-wave {
+  0%, 30%, 100% { transform: scale(1); filter: brightness(1); }
+  15% { transform: scale(1.055); filter: brightness(1.15) drop-shadow(0 0 7px rgb(15 23 42 / 0.3)); }
+}
+@keyframes donut-spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes donut-ping {
+  from { transform: scale(1); opacity: 0.9; }
+  to { transform: scale(3.5); opacity: 0; }
+}
+@keyframes donut-breathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.12); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .donut-slice,
+  .donut-sweep,
+  .donut-orbit,
+  .donut-ping,
+  .donut-value {
+    animation: none;
+  }
+  .donut-sweep,
+  .donut-ping {
+    display: none;
+  }
+}

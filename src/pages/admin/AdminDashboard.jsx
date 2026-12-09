@@ -8,23 +8,17 @@ import {
   Megaphone,
   Share2,
   Palette,
-  Building,
-  Briefcase,
-  CheckCircle2,
 } from "lucide-react";
 import { getAdminDashboardData } from "../../service/api/dashboard";
 import AdminProjectUploadProductivity from "./AdminProjectUploadProductivity";
 import ProjectOnboardingDashboardSummary from "../../components/ProjectOnboardingSummary";
-import AbsentTodaySummary from "../../components/AbsentTodaySummary";
-
-const toCount = (value) => {
-  if (value == null || value === "") return null;
-  const parsed = Number(value);
-  return Number.isFinite(parsed) ? parsed : null;
-};
+import CodebaseOverview from "../../components/CodebaseOverview";
+import TodayProjectTasks from "../../components/TodayProjectTasks";
+import ProjectStatusBoard from "../../components/ProjectStatusBoard";
+import ClientPromisesBoard from "../../components/ClientPromisesBoard";
 
 const AdminDashboard = () => {
-  const [dashboardStats, setDashboardStats] = useState(null);
+  const [dashboard, setDashboard] = useState(null);
   const [loadingStats, setLoadingStats] = useState(true);
   const [statsError, setStatsError] = useState("");
 
@@ -40,7 +34,7 @@ const AdminDashboard = () => {
           );
         }
         if (active) {
-          setDashboardStats(response?.data?.stats || response?.stats || null);
+          setDashboard(response?.data || null);
         }
       } catch (error) {
         if (active) {
@@ -112,64 +106,15 @@ const AdminDashboard = () => {
         <Topbar title="Admin Overview" />
 
         <main className="flex-1 min-h-0 p-4 sm:p-6 lg:p-8 space-y-7 overflow-y-auto">
-          <section aria-label="Project statistics">
-            <div className="mb-3 flex items-center gap-2">
-              <Briefcase className="h-4 w-4 text-sky-600" />
-              <h2 className="text-sm font-bold text-slate-800">
-                Project Overview
-              </h2>
-            </div>
-            {statsError && (
-              <p
-                role="alert"
-                className="mb-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700"
-              >
-                {statsError}
-              </p>
-            )}
-            <div className="grid gap-4 sm:grid-cols-3">
-              {[
-                {
-                  label: "Total Projects",
-                  value: toCount(dashboardStats?.totalProjects),
-                  Icon: Briefcase,
-                  color: "text-slate-700 bg-slate-100",
-                },
-                {
-                  label: "Total Client Projects",
-                  value: toCount(dashboardStats?.totalClientProjects),
-                  Icon: Building,
-                  color: "text-sky-700 bg-sky-100",
-                },
-                {
-                  label: "Completed Client Projects",
-                  value: toCount(dashboardStats?.completedClientProjects),
-                  Icon: CheckCircle2,
-                  color: "text-emerald-700 bg-emerald-100",
-                },
-              ].map(({ label, value, Icon, color }) => (
-                <article
-                  key={label}
-                  className="flex items-center justify-between rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs"
-                >
-                  <div>
-                    <p className="text-xs font-semibold text-slate-500">
-                      {label}
-                    </p>
-                    <p className="mt-2 text-2xl font-black text-slate-900">
-                      {loadingStats ? "…" : value == null ? "—" : value.toLocaleString("en-IN")}
-                    </p>
-                  </div>
-                  <span className={`rounded-xl p-3 ${color}`}>
-                    <Icon className="h-5 w-5" />
-                  </span>
-                </article>
-              ))}
-            </div>
-          </section>
-
-          <AbsentTodaySummary />
           <ProjectOnboardingDashboardSummary role="admin" />
+          <ClientPromisesBoard role="admin" title="Active Client Promises" compact />
+          <TodayProjectTasks />
+          <CodebaseOverview
+            data={dashboard}
+            loading={loadingStats}
+            error={statsError}
+          />
+          <ProjectStatusBoard />
           <AdminProjectUploadProductivity />
           <div className="space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-1">

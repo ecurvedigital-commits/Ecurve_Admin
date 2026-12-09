@@ -14,6 +14,8 @@ import {
 import ProjectOnboardingDashboardSummary from "../../components/ProjectOnboardingSummary";
 import AbsentTodaySummary from "../../components/AbsentTodaySummary";
 import TrainerAttendancePunch from "../../components/TrainerAttendancePunch";
+import PendingTaskUploads from "../../components/PendingTaskUploads";
+import ClientPromisesBoard from "../../components/ClientPromisesBoard";
 
 const getEmployeeRows = (response) =>
   [
@@ -260,8 +262,15 @@ const TlDashboard = () => {
         <Topbar title="Trainer Dashboard" role="trainer" />
         <main className="flex-1 space-y-6 overflow-y-auto p-6 sm:p-8">
           <TrainerAttendancePunch />
-          <AbsentTodaySummary />
+          <ClientPromisesBoard
+            role="trainer"
+            title="Client Promises to Assign"
+            subtitle="Pending promises made to active clients. Assign them to an employee."
+            compact
+          />
+          <PendingTaskUploads />
           <ProjectOnboardingDashboardSummary role="trainer" />
+          <AbsentTodaySummary />
           <section className="space-y-5 rounded-3xl border border-slate-100 bg-white p-5 shadow-sm sm:p-7">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div>

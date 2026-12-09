@@ -1,85 +1,177 @@
 import { useEffect, useState } from "react";
-import {
-  AlertCircle,
-  CalendarRange,
-  CheckCircle2,
-  Loader2,
-  Target,
-  TrendingUp,
-} from "lucide-react";
+import { AlertCircle, CalendarRange, Loader2, Upload } from "lucide-react";
 import { getProjectOnboardingSummary } from "../service/api/projectOnboarding";
-import { normalizeProjectOnboardingSummary } from "../utils/projectOnboarding";
+import {
+  PROJECT_CATEGORIES,
+  getCategoryLabel,
+} from "../utils/projectCategories";
+import { Link } from "react-router-dom";
+import TargetDonutChart from "./TargetDonutChart";
+import TargetMotivationBanner from "./TargetMotivationBanner";
+import "./TargetTiles.css";
 
 const getIndiaToday = () =>
   new Date(Date.now() + 330 * 60 * 1000).toISOString().slice(0, 10);
 
-const formatStatus = (status) =>
-  String(status || "Status unavailable")
-    .replace(/[_-]+/g, " ")
-    .replace(/\b\w/g, (letter) => letter.toUpperCase());
+// Green: day's target done. Orange: partly done. Red: nothing done.
+const STATUS_STYLES = {
+  target_success: {
+    color: "#22c55e",
+    text: "Target done",
+    tile: "border-emerald-200 bg-emerald-50 text-emerald-800",
+  },
+  partial: {
+    color: "#f97316",
+    text: "Partly done",
+    tile: "border-orange-200 bg-orange-50 text-orange-800",
+  },
+  target_missed: {
+    color: "#ef4444",
+    text: "Not done",
+    tile: "border-rose-200 bg-rose-50 text-rose-800",
+  },
+  neutral: {
+    color: "#94a3b8",
+    text: "Nothing due",
+    tile: "border-slate-200 bg-slate-50 text-slate-700",
+  },
+};
+
+const NO_TARGET_STYLE = { ...STATUS_STYLES.neutral, text: "No target" };
+
+// A past month has no "today", so it is judged on the whole month.
+const getCategoryView = (category, date, monthlyStatus) => {
+  if (!category.target) {
+    return { style: NO_TARGET_STYLE, progress: "No target" };
+  }
+  if (date) {
+    return {
+      style: STATUS_STYLES[category.daily.status] || STATUS_STYLES.neutral,
+      progress: `Day ${category.daily.achieved}/${category.daily.target}`,
+    };
+  }
+  const ended = ["target_missed", "target_success"].includes(monthlyStatus);
+  const status =
+    category.remaining === 0
+      ? "target_success"
+      : !ended && category.delayed === 0
+        ? "neutral"
+        : category.achieved > 0
+          ? "partial"
+          : "target_missed";
+  return {
+    style: STATUS_STYLES[status],
+    progress: `Month ${category.achieved}/${category.target}`,
+  };
+};
 
 export const ProjectOnboardingSummaryCard = ({
   summary,
   month,
   loading = false,
   error = "",
+  setTargetsPath,
 }) => {
   const monthLabel = month
-    ? new Date(`${month}-01T00:00:00`).toLocaleDateString("en-IN", {
+    ? new Date(`${month}-01T00:00:00Z`).toLocaleDateString("en-IN", {
         month: "long",
         year: "numeric",
         timeZone: "UTC",
       })
     : "Current month";
-  const progress = Math.max(
-    0,
-    Math.min(100, Number(summary?.progressPercent || 0)),
-  );
-  const statusText = formatStatus(summary?.status);
-  const targetMet =
-    summary?.targetProjects != null &&
-    summary?.achievedProjects != null &&
-    summary.achievedProjects >= summary.targetProjects;
+  const date = summary?.daily?.date;
+  const today = getIndiaToday();
+  const delayCutoff = date
+    ? date === today
+      ? "today, including today's pending uploads"
+      : `the selected date (${date})`
+    : month < today.slice(0, 7)
+      ? "the end of the month"
+      : "no days due yet";
+  // The old backend sends no categories; the chart is still drawn, in grey.
+  const outdatedServer = Boolean(summary) && !summary.categories;
+  const categories = (
+    summary?.categories ||
+    PROJECT_CATEGORIES.map((category) => ({
+      ...category,
+      target: 0,
+      achieved: 0,
+      remaining: 0,
+      delayed: 0,
+    }))
+  ).map((category) => ({
+    ...category,
+    view: getCategoryView(category, date, summary?.monthlyStatus),
+  }));
+  const hasTarget = categories.some((category) => category.target > 0);
+  const uploads = summary?.daily?.projects || [];
+  const activeClientUploads =
+    summary?.categories?.find((category) => category.key === "active_client")
+      ?.achieved ?? 0;
+  const dailySpread = summary?.daysInMonth
+    ? `${summary.daysInMonth} calendar days`
+    : "all calendar days";
 
   return (
-    <section className="overflow-hidden rounded-3xl border border-sky-100 bg-gradient-to-br from-white via-sky-50/60 to-indigo-50/70 shadow-sm">
-      <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="rounded-xl bg-sky-100 p-2 text-sky-700">
-              <CalendarRange className="h-4 w-4" />
-            </span>
-            <div>
-              <h2 className="text-sm font-bold text-slate-900">
-                Monthly Project Onboarding
-              </h2>
-              <p className="mt-0.5 text-xs text-slate-500">{monthLabel}</p>
-            </div>
+    <section className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-5 sm:px-6">
+        <div className="flex items-center gap-2">
+          <span className="rounded-xl bg-sky-100 p-2 text-sky-700">
+            <CalendarRange className="h-4 w-4" />
+          </span>
+          <div>
+            <h2 className="text-sm font-bold text-slate-900">
+              Monthly Project Targets
+            </h2>
+            <p className="mt-0.5 text-xs text-slate-500">
+              {monthLabel}
+              {date ? ` · day ${date}` : ""}
+            </p>
+            <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
+              Daily targets span {dailySpread}, including Sundays. Delay is
+              the shortfall through {delayCutoff}.
+            </p>
           </div>
         </div>
-        {summary && !loading && !error && (
+        {!loading && !error && summary?.delayedProjects != null && (
           <span
-            className={`inline-flex w-fit items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold ${
-              targetMet
-                ? "bg-emerald-100 text-emerald-800"
-                : "bg-amber-100 text-amber-800"
+            className={`rounded-full px-3 py-1.5 text-xs font-bold ${
+              summary.delayedProjects > 0
+                ? "bg-rose-100 text-rose-800"
+                : "bg-emerald-100 text-emerald-800"
             }`}
           >
-            {targetMet ? (
-              <CheckCircle2 className="h-3.5 w-3.5" />
-            ) : (
-              <TrendingUp className="h-3.5 w-3.5" />
-            )}
-            {statusText}
+            {summary.delayedProjects > 0
+              ? `${summary.delayedProjects} projects delayed`
+              : "No delay"}
           </span>
         )}
       </div>
 
-      <div className="border-t border-sky-100/80 px-5 pb-5 pt-4 sm:px-6 sm:pb-6">
+      <div className="space-y-5 p-5 sm:p-6">
+        {!loading && !error && (
+          <div className="flex items-center gap-3 rounded-2xl border border-emerald-100 bg-emerald-50/70 p-4">
+            <span className="rounded-xl bg-white p-2.5 text-emerald-700 shadow-xs">
+              <Upload className="h-4 w-4" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-xs font-bold text-emerald-950">
+                Active Client uploads
+                <span className="ml-2 text-base font-black">
+                  {activeClientUploads.toLocaleString("en-IN")}
+                </span>
+              </p>
+              <p className="mt-0.5 text-[11px] text-emerald-800">
+                Counted from Active Client project uploads, not Active Clients
+                page records.
+              </p>
+            </div>
+          </div>
+        )}
         {loading ? (
           <div className="flex min-h-24 items-center justify-center gap-2 text-xs text-slate-500">
             <Loader2 className="h-4 w-4 animate-spin text-sky-600" />
-            Loading monthly target...
+            Loading monthly targets...
           </div>
         ) : error ? (
           <p
@@ -89,79 +181,132 @@ export const ProjectOnboardingSummaryCard = ({
             <AlertCircle className="h-4 w-4 shrink-0" />
             {error}
           </p>
-        ) : summary ? (
+        ) : (
           <>
+            {outdatedServer ? (
+              <p
+                role="alert"
+                className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs font-medium text-amber-800"
+              >
+                The server is still running the old backend. Deploy the updated
+                backend to see targets and colours.
+              </p>
+            ) : (
+              !hasTarget && (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs font-medium text-amber-800">
+                  <span>
+                    No targets set for {monthLabel}. Colours appear once targets
+                    are saved.
+                  </span>
+                  {setTargetsPath && (
+                    <Link
+                      to={setTargetsPath}
+                      className="rounded-lg bg-sky-600 px-4 py-2 font-bold text-white hover:bg-sky-700"
+                    >
+                      Set targets
+                    </Link>
+                  )}
+                </div>
+              )
+            )}
+            <TargetDonutChart
+              items={categories.map((category) => ({
+                key: category.key,
+                label: category.label,
+                value: category.target,
+                color: category.view.style.color,
+                detail: `${category.view.progress}${
+                  category.delayed ? ` · delay ${category.delayed}` : ""
+                }`,
+              }))}
+              centerTitle={hasTarget ? "Month done" : "Targets"}
+              centerValue={
+                hasTarget
+                  ? `${summary.achievedProjects}/${summary.targetProjects}`
+                  : "Not set"
+              }
+            />
+            <div className="flex flex-wrap justify-center gap-4 text-[11px] font-semibold text-slate-600">
+              {Object.values(STATUS_STYLES).map((style) => (
+                <span key={style.text} className="flex items-center gap-1.5">
+                  <span
+                    className="h-2.5 w-2.5 rounded-full"
+                    style={{ backgroundColor: style.color }}
+                  />
+                  {style.text}
+                </span>
+              ))}
+            </div>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              {[
-                {
-                  label: "Monthly target",
-                  value: summary.targetProjects,
-                  icon: Target,
-                },
-                {
-                  label: "Achieved so far",
-                  value: summary.achievedProjects,
-                  icon: CheckCircle2,
-                },
-                {
-                  label: "Remaining",
-                  value: summary.remainingProjects,
-                  icon: TrendingUp,
-                },
-                {
-                  label: "Daily goal (26-day rule)",
-                  value: summary.dailyGoal,
-                  icon: CalendarRange,
-                },
-              ].map(({ label, value, icon: Icon }) => (
+              {categories.map((category, index) => (
                 <article
-                  key={label}
-                  className="flex items-center justify-between rounded-2xl border border-white bg-white/90 p-4 shadow-xs"
+                  key={category.key}
+                  className={`target-tile rounded-2xl border p-4 ${category.view.style.tile} ${
+                    category.view.style.color === STATUS_STYLES.neutral.color
+                      ? ""
+                      : "target-tile-due"
+                  }`}
+                  style={{
+                    "--glow": category.view.style.color,
+                    "--delay": `${index * 0.2}s`,
+                  }}
                 >
-                  <div>
-                    <p className="text-[11px] font-semibold text-slate-500">
-                      {label}
-                    </p>
-                    <p className="mt-1 text-xl font-black text-slate-900">
-                      {value == null ? "—" : value.toLocaleString("en-IN")}
-                    </p>
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-xs font-bold">{category.label}</p>
+                    <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase">
+                      <span
+                        aria-hidden="true"
+                        className="target-dot h-2 w-2 rounded-full bg-(--glow)"
+                      />
+                      {category.view.style.text}
+                    </span>
                   </div>
-                  <Icon className="h-4 w-4 text-sky-600" />
+                  <p className="mt-1 text-xl font-black">
+                    {category.view.progress}
+                  </p>
+                  <p className="mt-1 text-[11px] font-medium">
+                    Month {category.achieved}/{category.target} · Remaining{" "}
+                    {category.remaining} · Delay {category.delayed}
+                  </p>
                 </article>
               ))}
             </div>
-
-            <div className="mt-4">
-              <div className="mb-1.5 flex items-center justify-between text-[11px] font-semibold text-slate-600">
-                <span>Monthly progress</span>
-                <span>{progress.toFixed(1)}%</span>
-              </div>
-              <div
-                className="h-2.5 overflow-hidden rounded-full bg-slate-200"
-                role="progressbar"
-                aria-label="Monthly project onboarding progress"
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={progress}
-              >
-                <div
-                  className="h-full rounded-full bg-gradient-to-r from-sky-500 to-emerald-500 transition-all duration-700"
-                  style={{ width: `${progress}%` }}
-                />
-              </div>
-              {summary.achievedToday != null && (
-                <p className="mt-2 text-[11px] text-slate-500">
-                  Achieved today:{" "}
-                  <strong className="text-slate-700">
-                    {summary.achievedToday}
-                  </strong>
-                </p>
-              )}
-            </div>
           </>
-        ) : (
-          <p className="py-6 text-center text-xs text-slate-500">
-            Monthly onboarding summary is unavailable.
+        )}
+
+        {!loading && !error && uploads.length > 0 && (
+          <div>
+            <h3 className="mb-2 text-xs font-bold text-slate-900">
+              Uploaded on {date} ({uploads.length})
+            </h3>
+            <ul className="divide-y divide-slate-100 rounded-2xl border border-slate-100">
+              {uploads.map((project) => (
+                <li key={project._id} className="px-4 py-3 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-bold text-slate-800">
+                      {project.projectName}
+                      <span className="font-medium text-slate-500">
+                        {" "}
+                        — {project.clientName}
+                      </span>
+                    </span>
+                    <span className="rounded-full bg-sky-50 px-2.5 py-1 text-[10px] font-bold text-sky-700">
+                      {getCategoryLabel(project.category)}
+                    </span>
+                  </div>
+                  {project.description && (
+                    <p className="mt-1 text-slate-500">{project.description}</p>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {!loading && !error && summary?.uncategorizedProjects > 0 && (
+          <p className="text-[11px] text-amber-700">
+            {summary.uncategorizedProjects} project(s) this month have no
+            category, so they are not counted. Edit them in Client & Project
+            Directory.
           </p>
         )}
       </div>
@@ -187,7 +332,7 @@ const ProjectOnboardingDashboardSummary = ({ role }) => {
             response.message || "Unable to load onboarding summary.",
           );
         }
-        if (active) setSummary(normalizeProjectOnboardingSummary(response));
+        if (active) setSummary(response?.data);
       } catch (requestError) {
         if (active) {
           setError(
@@ -209,12 +354,18 @@ const ProjectOnboardingDashboardSummary = ({ role }) => {
 
   const today = getIndiaToday();
   return (
-    <ProjectOnboardingSummaryCard
-      summary={summary}
-      month={today.slice(0, 7)}
-      loading={loading}
-      error={error}
-    />
+    <>
+      {role === "admin" && <TargetMotivationBanner summary={summary} />}
+      <ProjectOnboardingSummaryCard
+        summary={summary}
+        month={today.slice(0, 7)}
+        loading={loading}
+        error={error}
+        setTargetsPath={
+          role === "admin" ? "/project-onboarding-agenda" : undefined
+        }
+      />
+    </>
   );
 };
 

@@ -11,6 +11,7 @@ import {
 import Sidebar from "../../components/Sidebar";
 import Topbar from "../../components/Topbar";
 import { getEmployeeClientProjects } from "../../service/api/emp";
+import ClientPromisesBoard from "../../components/ClientPromisesBoard";
 
 const getProjectRows = (response) => {
   const rows = [
@@ -91,6 +92,7 @@ const EmployeeClientProjects = () => {
       <div className="flex min-w-0 flex-1 flex-col">
         <Topbar title="My Client Projects" role="employee" />
         <main className="flex-1 space-y-6 overflow-y-auto p-6 sm:p-8">
+          <ClientPromisesBoard role="employee" title="Promises assigned to me" compact />
           <div className="flex flex-col justify-between gap-4 rounded-3xl bg-gradient-to-r from-emerald-950 via-slate-900 to-teal-950 p-6 text-white sm:flex-row sm:items-center">
             <div>
               <h2 className="text-xl font-black sm:text-2xl">

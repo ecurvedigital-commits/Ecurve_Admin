@@ -23,6 +23,10 @@ import {
   updateClientProject,
   updateClientProjectProgress,
 } from "../../service/api/clientProject";
+import {
+  PROJECT_CATEGORIES,
+  getCategoryLabel,
+} from "../../utils/projectCategories";
 
 const getProjectRows = (response) => {
   if (Array.isArray(response?.data)) return response.data;
@@ -58,6 +62,8 @@ const AddProjectClient = () => {
   const [formData, setFormData] = useState({
     clientName: "",
     projectName: "",
+    category: "",
+    description: "",
   });
 
   const handleChange = (event) => {
@@ -103,19 +109,31 @@ const AddProjectClient = () => {
 
     const clientName = formData.clientName.trim();
     const projectName = formData.projectName.trim();
-    if (!clientName || !projectName) {
-      setErrorMessage("Client name and project name are required.");
+    const { category } = formData;
+    const description = formData.description.trim();
+    if (!clientName || !projectName || !category) {
+      setErrorMessage("Category, client name and project name are required.");
       return;
     }
 
     setLoading(true);
     try {
-      const response = await addClientProject({ clientName, projectName });
+      const response = await addClientProject({
+        clientName,
+        projectName,
+        category,
+        description,
+      });
       if (response?.success === false) {
         throw new Error(response.message || "Failed to add client and project.");
       }
       setSuccessMessage(response?.message || "Client and project added.");
-      setFormData({ clientName: "", projectName: "" });
+      setFormData({
+        clientName: "",
+        projectName: "",
+        category: "",
+        description: "",
+      });
       await fetchProjects();
     } catch (requestError) {
       setErrorMessage(
@@ -170,6 +188,8 @@ const AddProjectClient = () => {
         id,
         clientName: currentProject.clientName || "",
         projectName: currentProject.projectName || "",
+        category: currentProject.category || "",
+        description: currentProject.description || "",
       });
     } catch (requestError) {
       setErrorMessage(getErrorMessage(requestError, "Unable to open project."));
@@ -186,14 +206,18 @@ const AddProjectClient = () => {
       return;
     }
 
+    const details = {
+      clientName,
+      projectName,
+      description: editingProject.description.trim(),
+      ...(editingProject.category && { category: editingProject.category }),
+    };
+
     setSavingEdit(true);
     setErrorMessage("");
     setSuccessMessage("");
     try {
-      const response = await updateClientProject(editingProject.id, {
-        clientName,
-        projectName,
-      });
+      const response = await updateClientProject(editingProject.id, details);
       if (response?.success === false) {
         throw new Error(response.message || "Unable to update this project.");
       }
@@ -201,14 +225,13 @@ const AddProjectClient = () => {
         ...lookupProject,
         ...getProjectRecord(response),
         _id: editingProject.id,
-        clientName,
-        projectName,
+        ...details,
       };
       setLookupProject(updatedProject);
       setProjects((previous) =>
         previous.map((project) =>
           getProjectId(project) === editingProject.id
-            ? { ...project, clientName, projectName }
+            ? { ...project, ...details }
             : project,
         ),
       );
@@ -387,6 +410,25 @@ const AddProjectClient = () => {
                 </div>
               </div>
               <div className="grid gap-5 sm:grid-cols-2">
+                <label className="space-y-1.5 sm:col-span-2">
+                  <span className="text-xs font-bold text-slate-700">
+                    Category
+                  </span>
+                  <select
+                    name="category"
+                    value={formData.category}
+                    onChange={handleChange}
+                    required
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-xs text-slate-800 outline-none focus:border-sky-500 focus:bg-white"
+                  >
+                    <option value="">Select category</option>
+                    {PROJECT_CATEGORIES.map(({ key, label }) => (
+                      <option key={key} value={key}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
                 <label className="space-y-1.5">
                   <span className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
                     <UserPlus className="h-3.5 w-3.5 text-slate-400" />
@@ -414,6 +456,19 @@ const AddProjectClient = () => {
                     onChange={handleChange}
                     required
                     placeholder="e.g. Website SEO"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-xs text-slate-800 outline-none focus:border-sky-500 focus:bg-white"
+                  />
+                </label>
+                <label className="space-y-1.5 sm:col-span-2">
+                  <span className="text-xs font-bold text-slate-700">
+                    Description
+                  </span>
+                  <textarea
+                    name="description"
+                    value={formData.description}
+                    onChange={handleChange}
+                    rows={3}
+                    placeholder="Short details about the project"
                     className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-xs text-slate-800 outline-none focus:border-sky-500 focus:bg-white"
                   />
                 </label>
@@ -491,6 +546,14 @@ const AddProjectClient = () => {
                         </td>
                         <td className="px-3 py-4 text-slate-600">
                           {project.projectName}
+                          <span className="mt-1 block text-[10px] font-bold text-sky-700">
+                            {getCategoryLabel(project.category)}
+                          </span>
+                          {project.description && (
+                            <span className="mt-1 block max-w-xs text-[11px] text-slate-400">
+                              {project.description}
+                            </span>
+                          )}
                         </td>
                         <td className="px-3 py-4">
                           {renderProgressControl(project)}
@@ -565,6 +628,40 @@ const AddProjectClient = () => {
                     })
                   }
                   required
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-sky-500"
+                />
+              </label>
+              <label className="space-y-1.5 sm:col-span-2">
+                <span className="text-xs font-semibold text-slate-700">Category</span>
+                <select
+                  value={editingProject.category}
+                  onChange={(event) =>
+                    setEditingProject({
+                      ...editingProject,
+                      category: event.target.value,
+                    })
+                  }
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-sky-500"
+                >
+                  <option value="">No category</option>
+                  {PROJECT_CATEGORIES.map(({ key, label }) => (
+                    <option key={key} value={key}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="space-y-1.5 sm:col-span-2">
+                <span className="text-xs font-semibold text-slate-700">Description</span>
+                <textarea
+                  value={editingProject.description}
+                  onChange={(event) =>
+                    setEditingProject({
+                      ...editingProject,
+                      description: event.target.value,
+                    })
+                  }
+                  rows={3}
                   className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-sky-500"
                 />
               </label>
@@ -645,6 +742,8 @@ const AddProjectClient = () => {
                           id: getProjectId(lookupProject),
                           clientName: lookupProject.clientName || "",
                           projectName: lookupProject.projectName || "",
+                          category: lookupProject.category || "",
+                          description: lookupProject.description || "",
                         });
                       }}
                       className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-2 text-[11px] font-bold text-sky-700 hover:bg-sky-100"

@@ -14,12 +14,14 @@ import {
   getAssignedTasks,
   updateTaskStatus,
   getTrainerEmployees,
+  getTrainerClientProjects,
   assignTaskToEmployee,
 } from "../../service/api/trainerService";
 
 const TlAssignTasks = () => {
   const [tasks, setTasks] = useState([]);
   const [employees, setEmployees] = useState([]);
+  const [clientProjects, setClientProjects] = useState([]);
   const [selectedEmployeeIds, setSelectedEmployeeIds] = useState({});
   const [loading, setLoading] = useState(true);
   const [updatingId, setUpdatingId] = useState(null);
@@ -30,8 +32,9 @@ const TlAssignTasks = () => {
   const [newTask, setNewTask] = useState({
     title: "",
     description: "",
-    priority: "normal",
+    priority: "Medium",
     employeeId: "",
+    clientProjectId: "",
   });
 
   useEffect(() => {
@@ -40,10 +43,12 @@ const TlAssignTasks = () => {
     const fetchTasks = async () => {
       try {
         setLoading(true);
-        const [taskResponse, employeeResponse] = await Promise.all([
-          getAssignedTasks(),
-          getTrainerEmployees(),
-        ]);
+        const [taskResponse, employeeResponse, projectResponse] =
+          await Promise.all([
+            getAssignedTasks(),
+            getTrainerEmployees(),
+            getTrainerClientProjects(),
+          ]);
         if (!taskResponse?.success) {
           throw new Error(taskResponse?.message || "Failed to load tasks.");
         }
@@ -55,6 +60,7 @@ const TlAssignTasks = () => {
         if (active) {
           setTasks(taskResponse.tasks || []);
           setEmployees(employeeResponse.employees || []);
+          setClientProjects(projectResponse?.projects || []);
         }
       } catch (error) {
         if (active) {
@@ -163,10 +169,16 @@ const TlAssignTasks = () => {
       description: newTask.description.trim(),
       priority: newTask.priority,
       employeeId: newTask.employeeId,
+      clientProjectId: newTask.clientProjectId,
     };
 
-    if (!payload.title || !payload.employeeId) {
-      setErrorMessage("Task title and employee are required.");
+    if (
+      !payload.title ||
+      !payload.description ||
+      !payload.employeeId ||
+      !payload.clientProjectId
+    ) {
+      setErrorMessage("Project, employee, title and description are required.");
       return;
     }
 
@@ -197,8 +209,9 @@ const TlAssignTasks = () => {
       setNewTask({
         title: "",
         description: "",
-        priority: "normal",
+        priority: "Medium",
         employeeId: "",
+        clientProjectId: "",
       });
       setSuccessMessage(response.message || "Task created and assigned.");
     } catch (error) {
@@ -253,6 +266,25 @@ const TlAssignTasks = () => {
               <h4 className="text-xs font-bold text-slate-800 sm:col-span-2">
                 Create and assign a new task
               </h4>
+              <select
+                required
+                aria-label="Project"
+                value={newTask.clientProjectId}
+                onChange={(event) =>
+                  setNewTask({
+                    ...newTask,
+                    clientProjectId: event.target.value,
+                  })
+                }
+                className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs outline-none focus:border-emerald-500 sm:col-span-2"
+              >
+                <option value="">Select project</option>
+                {clientProjects.map((project) => (
+                  <option key={project._id} value={project._id}>
+                    {project.projectName} — {project.clientName}
+                  </option>
+                ))}
+              </select>
               <input
                 type="text"
                 required
@@ -282,11 +314,12 @@ const TlAssignTasks = () => {
               </select>
               <textarea
                 rows={2}
+                required
                 value={newTask.description}
                 onChange={(event) =>
                   setNewTask({ ...newTask, description: event.target.value })
                 }
-                placeholder="Task description (optional)"
+                placeholder="What does the employee need to do?"
                 className="resize-y rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs outline-none focus:border-emerald-500"
               />
               <div className="flex gap-2">
@@ -297,9 +330,9 @@ const TlAssignTasks = () => {
                   }
                   className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs outline-none focus:border-emerald-500"
                 >
-                  <option value="normal">Normal priority</option>
-                  <option value="high">High priority</option>
-                  <option value="urgent">Urgent priority</option>
+                  <option value="Medium">Normal priority</option>
+                  <option value="High">High priority</option>
+                  <option value="Urgent">Urgent priority</option>
                 </select>
                 <button
                   type="submit"
