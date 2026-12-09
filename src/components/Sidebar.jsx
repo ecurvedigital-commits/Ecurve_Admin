@@ -378,6 +378,15 @@ const Sidebar = ({ role: propRole }) => {
                 >
                   <Icon className="h-4 w-4 shrink-0" />
                   <span className="truncate">{item.label}</span>
+                  {item.path.endsWith("promises") && (
+                    <span className="ml-auto inline-flex shrink-0 animate-pulse items-center gap-1.5 rounded-full bg-gradient-to-r from-rose-500 to-red-600 py-0.5 pl-1.5 pr-2 text-[9px] font-extrabold uppercase tracking-wider text-white shadow-md shadow-rose-500/40 ring-1 ring-white/70">
+                      <span className="relative flex h-2 w-2">
+                        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white opacity-80" />
+                        <span className="relative inline-flex h-2 w-2 rounded-full bg-white" />
+                      </span>
+                      Live
+                    </span>
+                  )}
                 </button>
               );
             })}

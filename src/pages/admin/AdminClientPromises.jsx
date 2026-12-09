@@ -21,7 +21,7 @@ import {
   getActiveClientPromises,
   updateActiveClientPromise,
 } from "../../service/api/activeClient";
-import { getAdminActiveClientsWithPromises } from "../../service/api/activeClient";
+import { getClientProjects } from "../../service/api/clientProject";
 import { getPromiseAssignees } from "../../service/api/clientPromise";
 import ClientPromisesBoard from "../../components/ClientPromisesBoard";
 
@@ -196,7 +196,7 @@ const AdminClientPromises = () => {
     setError("");
 
     try {
-      const response = await getAdminActiveClientsWithPromises();
+      const response = await getClientProjects();
       if (response?.success === false) {
         throw new Error(response.message || "Unable to load active clients.");
       }
@@ -226,7 +226,12 @@ const AdminClientPromises = () => {
       }
       setPromises(getPromiseRows(response));
     } catch (requestError) {
-      setError(getErrorMessage(requestError, "Unable to load client promises."));
+      // A client with no promise record yet is simply an empty list, not an error.
+      if (requestError?.response?.status === 404) {
+        setPromises([]);
+      } else {
+        setError(getErrorMessage(requestError, "Unable to load client promises."));
+      }
     } finally {
       setLoadingPromises(false);
     }
@@ -285,6 +290,7 @@ const AdminClientPromises = () => {
   const beginEdit = (item) => {
     setEditingPromise({
       id: getPromiseId(item),
+      activeClientId: item?.activeClientId || selectedClientId,
       originalText: getPromiseText(item),
       originalDates: getPromiseDates(item),
       text: getPromiseText(item),
@@ -322,7 +328,7 @@ const AdminClientPromises = () => {
     setSuccess("");
     try {
       const response = await updateActiveClientPromise(
-        selectedClientId,
+        editingPromise.activeClientId,
         editingPromise.id,
         updates,
       );
@@ -345,7 +351,7 @@ const AdminClientPromises = () => {
     setDeleteError("");
     try {
       const response = await deleteActiveClientPromise(
-        selectedClientId,
+        deleteTarget.activeClientId,
         deleteTarget.id,
       );
       if (response?.success === false) {
@@ -579,6 +585,8 @@ const AdminClientPromises = () => {
                                               setDeleteError("");
                                               setDeleteTarget({
                                                 id: promiseId,
+                                                activeClientId:
+                                                  item?.activeClientId || selectedClientId,
                                                 label: getPromiseText(item),
                                               });
                                             }}

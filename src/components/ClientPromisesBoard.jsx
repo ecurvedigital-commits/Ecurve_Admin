@@ -39,8 +39,8 @@ const getBucket = (item, today) => {
 };
 
 const BUCKET_STYLE = {
-  overdue: "border-rose-200 bg-rose-50/40",
-  today: "border-amber-200 bg-amber-50/40",
+  overdue: "border-rose-300 bg-rose-50/40 animate-pulse",
+  today: "border-amber-300 bg-amber-50/40 animate-pulse",
   upcoming: "border-slate-200 bg-white",
   completed: "border-emerald-100 bg-emerald-50/30",
 };
@@ -180,13 +180,30 @@ const ClientPromisesBoard = ({
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {counts.attention > 0 && (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-100 px-2.5 py-1 text-[10px] font-bold text-sky-800">
+              <span className="relative flex h-2 w-2">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-sky-500 opacity-75" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-sky-600" />
+              </span>
+              {counts.attention} pending
+            </span>
+          )}
           {counts.overdue > 0 && (
-            <span className="rounded-full bg-rose-100 px-2.5 py-1 text-[10px] font-bold text-rose-700">
+            <span className="inline-flex animate-pulse items-center gap-1.5 rounded-full bg-rose-100 px-2.5 py-1 text-[10px] font-bold text-rose-700">
+              <span className="relative flex h-2 w-2">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-rose-500 opacity-75" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-rose-600" />
+              </span>
               {counts.overdue} overdue
             </span>
           )}
           {counts.today > 0 && (
-            <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[10px] font-bold text-amber-800">
+            <span className="inline-flex animate-pulse items-center gap-1.5 rounded-full bg-amber-100 px-2.5 py-1 text-[10px] font-bold text-amber-800">
+              <span className="relative flex h-2 w-2">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-amber-500 opacity-75" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-amber-600" />
+              </span>
               {counts.today} due today
             </span>
           )}
