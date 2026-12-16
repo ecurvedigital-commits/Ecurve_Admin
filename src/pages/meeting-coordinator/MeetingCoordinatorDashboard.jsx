@@ -6,6 +6,8 @@ import {
   Upload,
   Users,
 } from "lucide-react";
+import ClientPromisesBoard from "../../components/ClientPromisesBoard";
+import FollowUpSheet from "../../components/FollowUpSheet";
 import Sidebar from "../../components/Sidebar";
 import Topbar from "../../components/Topbar";
 import {
@@ -137,6 +139,12 @@ const MeetingCoordinatorDashboard = () => {
       <div className="flex min-w-0 flex-1 flex-col">
         <Topbar title="Approved Leads" role="meeting_coordinator" />
         <main className="flex-1 space-y-6 overflow-y-auto p-5 sm:p-8">
+          <ClientPromisesBoard
+            role="coordinator"
+            title="Active Client Promises"
+            compact
+          />
+          <FollowUpSheet canAdd />
           {(errorMessage || successMessage) && (
             <div
               role="status"

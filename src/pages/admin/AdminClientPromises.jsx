@@ -22,7 +22,6 @@ import {
   updateActiveClientPromise,
 } from "../../service/api/activeClient";
 import { getClientProjects } from "../../service/api/clientProject";
-import { getPromiseAssignees } from "../../service/api/clientPromise";
 import ClientPromisesBoard from "../../components/ClientPromisesBoard";
 
 const getRows = (response) => {
@@ -173,8 +172,7 @@ const AdminClientPromises = () => {
   const [clientProjects, setClientProjects] = useState([]);
   const [selectedClientId, setSelectedClientId] = useState("");
   const [promises, setPromises] = useState([]);
-  const [draft, setDraft] = useState({ promise: "", dates: [], assigneeId: "" });
-  const [assignees, setAssignees] = useState([]);
+  const [draft, setDraft] = useState({ promise: "", dates: [] });
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [loadingPromises, setLoadingPromises] = useState(false);
@@ -211,9 +209,6 @@ const AdminClientPromises = () => {
 
   useEffect(() => {
     Promise.resolve().then(() => loadClientProjects());
-    getPromiseAssignees()
-      .then((response) => setAssignees(response?.data || []))
-      .catch(() => setAssignees([]));
   }, [loadClientProjects]);
 
   const loadClientPromises = async (clientId) => {
@@ -272,13 +267,13 @@ const AdminClientPromises = () => {
         selectedClientId,
         promise,
         draft.dates,
-        draft.assigneeId || undefined,
+        undefined,
       );
       if (response?.success === false) {
         throw new Error(response.message || "Unable to create this promise.");
       }
       setSuccess(response?.message || "Promise created.");
-      setDraft({ promise: "", dates: [], assigneeId: "" });
+      setDraft({ promise: "", dates: [] });
       await loadClientPromises(selectedClientId);
     } catch (requestError) {
       setError(getErrorMessage(requestError, "Unable to create this promise."));
@@ -626,25 +621,6 @@ const AdminClientPromises = () => {
                         onChange={(dates) => setDraft({ ...draft, dates })}
                       />
                       <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-                        <label className="block flex-1 space-y-1.5">
-                          <span className="text-xs font-semibold text-slate-700">
-                            Assign to (optional — trainers can assign later)
-                          </span>
-                          <select
-                            value={draft.assigneeId}
-                            onChange={(event) =>
-                              setDraft({ ...draft, assigneeId: event.target.value })
-                            }
-                            className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-800 outline-none focus:border-sky-500"
-                          >
-                            <option value="">Leave unassigned (trainer will assign)</option>
-                            {assignees.map((user) => (
-                              <option key={user._id} value={user._id}>
-                                {user.name} — {user.role === "admin" ? "Myself (admin)" : user.role}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
                         <button
                           type="submit"
                           disabled={saving}
@@ -675,7 +651,7 @@ const AdminClientPromises = () => {
           <ClientPromisesBoard
             key={`board-${success}`}
             role="admin"
-            title="All client promises & assignments"
+            title="Client targets & progress"
           />
         </main>
       </div>

@@ -16,6 +16,7 @@ import CodebaseOverview from "../../components/CodebaseOverview";
 import TodayProjectTasks from "../../components/TodayProjectTasks";
 import ProjectStatusBoard from "../../components/ProjectStatusBoard";
 import ClientPromisesBoard from "../../components/ClientPromisesBoard";
+import FollowUpSheet from "../../components/FollowUpSheet";
 
 const AdminDashboard = () => {
   const [dashboard, setDashboard] = useState(null);
@@ -106,8 +107,9 @@ const AdminDashboard = () => {
         <Topbar title="Admin Overview" />
 
         <main className="flex-1 min-h-0 p-4 sm:p-6 lg:p-8 space-y-7 overflow-y-auto">
-          <ProjectOnboardingDashboardSummary role="admin" />
           <ClientPromisesBoard role="admin" title="Active Client Promises" compact />
+          <FollowUpSheet />
+          <ProjectOnboardingDashboardSummary role="admin" />
           <TodayProjectTasks />
           <CodebaseOverview
             data={dashboard}

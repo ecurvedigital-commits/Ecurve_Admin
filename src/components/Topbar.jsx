@@ -1,4 +1,6 @@
-import { Bell, Search, Menu } from "lucide-react";
+import { Search, Menu } from "lucide-react";
+
+import NotificationBell from "./NotificationBell";
 
 const Topbar = ({ title, role: propRole }) => {
   const user = JSON.parse(localStorage.getItem("admin_user") || "{}");
@@ -45,10 +47,7 @@ const Topbar = ({ title, role: propRole }) => {
           />
         </div>
 
-        <button className="h-9 w-9 rounded-xl border border-slate-200 flex items-center justify-center text-slate-500 hover:bg-slate-50 relative cursor-pointer shrink-0">
-          <Bell className="h-4 w-4" />
-          <span className="absolute top-2 right-2 h-2 w-2 rounded-full bg-emerald-500" />
-        </button>
+        {userRole !== "hr" && <NotificationBell />}
 
         <div className="flex items-center gap-2.5 pl-2 sm:pl-3 border-l border-slate-200">
           {userPhoto ? (
