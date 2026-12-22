@@ -18,6 +18,7 @@ import ActiveClients from "./pages/admin/ActiveClients.jsx";
 import LeadGeneration from "./pages/admin/LeadGeneration.jsx";
 import InvoiceManagement from "./pages/admin/InvoiceManagement.jsx";
 import ExpenseManagement from "./pages/admin/ExpenseManagement.jsx";
+import ProjectRevenue from "./pages/admin/ProjectRevenue.jsx";
 import EmployeeLeaveSummary from "./pages/EmployeeLeaveSummary.jsx";
 import AdminContentCreators from "./pages/admin/AdminContentCreators.jsx";
 import AdminWorkTaskHistory from "./pages/admin/AdminWorkTaskHistory.jsx";
@@ -208,6 +209,14 @@ function App() {
           element={
             <ProtectedRoute allowedRoles={["admin"]}>
               <ExpenseManagement />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/project-revenue"
+          element={
+            <ProtectedRoute allowedRoles={["admin"]}>
+              <ProjectRevenue />
             </ProtectedRoute>
           }
         />
