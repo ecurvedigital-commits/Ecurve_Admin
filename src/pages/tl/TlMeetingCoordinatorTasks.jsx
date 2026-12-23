@@ -26,6 +26,12 @@ const getTaskList = (response) =>
   response?.data?.meetingCoordinatorTasks ||
   (Array.isArray(response?.data) ? response.data : []);
 
+const TASK_TYPE_LABELS = {
+  email: "Emails",
+  one_to_one: "One-to-one messages",
+  meeting_followup: "Meeting follow-up",
+};
+
 const getTaskId = (task) => task?._id || task?.id || task?.taskId || "";
 
 const getStatus = (task) =>
@@ -295,6 +301,13 @@ const TlMeetingCoordinatorTasks = () => {
                   const coordinator = getCoordinator(task);
                   const taskStatus = getStatus(task);
                   const links = getTaskLinks(task);
+                  const screenshots =
+                    Array.isArray(task.screenshotUrls) && task.screenshotUrls.length
+                      ? task.screenshotUrls
+                      : task.screenshotUrl
+                        ? [task.screenshotUrl]
+                        : [];
+                  const typeLabel = TASK_TYPE_LABELS[task.taskType];
                   const title =
                     task.meetingTitle ||
                     task.title ||
@@ -316,7 +329,7 @@ const TlMeetingCoordinatorTasks = () => {
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div className="min-w-0">
                           <h3 className="text-sm font-bold text-slate-900">
-                            {title}
+                            {typeLabel ? `${typeLabel}${task.count ? ` · ${task.count}` : ""}` : title}
                           </h3>
                           <p className="mt-1 text-xs text-slate-500">
                             {coordinator.name ||
@@ -372,23 +385,36 @@ const TlMeetingCoordinatorTasks = () => {
                         </p>
                       )}
 
-                      {task.screenshotUrl && (
-                        <a
-                          href={task.screenshotUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="block w-fit max-w-full"
-                        >
-                          <img
-                            src={task.screenshotUrl}
-                            alt={`Screenshot for ${title}`}
-                            className="max-h-[28rem] max-w-full rounded-xl border border-slate-200 object-contain"
-                          />
-                          <span className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-indigo-700">
-                            View full screenshot
-                            <ArrowUpRight className="h-3.5 w-3.5" />
-                          </span>
-                        </a>
+                      {screenshots.length > 0 && (
+                        <div>
+                          <p className="mb-2 text-[11px] font-semibold text-slate-500">
+                            {screenshots.length} screenshot
+                            {screenshots.length === 1 ? "" : "s"}
+                          </p>
+                          <div className="flex flex-wrap gap-3">
+                            {screenshots.map((url, shotIndex) => (
+                              <a
+                                key={url}
+                                href={url}
+                                target="_blank"
+                                rel="noreferrer"
+                                title="Open full screenshot"
+                                className="block"
+                              >
+                                <img
+                                  src={url}
+                                  alt={`Screenshot ${shotIndex + 1} for ${title}`}
+                                  loading="lazy"
+                                  className={
+                                    screenshots.length === 1
+                                      ? "max-h-[28rem] max-w-full rounded-xl border border-slate-200 object-contain"
+                                      : "h-32 w-32 rounded-xl border border-slate-200 object-cover"
+                                  }
+                                />
+                              </a>
+                            ))}
+                          </div>
+                        </div>
                       )}
 
                       {links.length > 0 && (

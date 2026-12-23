@@ -101,6 +101,11 @@ const Sidebar = ({ role: propRole }) => {
       icon: UserSearch,
       path: "/lead-generators",
     },
+    {
+      label: "Coordinator Activity",
+      icon: CalendarRange,
+      path: "/meeting-coordinator-activity",
+    },
     { label: "Salary & Attendance", icon: DollarSign, path: "/salary" },
     { label: "Expense Management", icon: Receipt, path: "/expenses" },
     { label: "Project Revenue", icon: DollarSign, path: "/project-revenue" },
@@ -201,6 +206,11 @@ const Sidebar = ({ role: propRole }) => {
       label: "Meeting Coordinator Tasks",
       icon: CalendarRange,
       path: "/tl/meeting-coordinator-tasks",
+    },
+    {
+      label: "Coordinator Activity",
+      icon: ClipboardList,
+      path: "/tl/meeting-coordinator-activity",
     },
     {
       label: "Lead Generators",

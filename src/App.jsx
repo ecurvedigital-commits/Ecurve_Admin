@@ -46,6 +46,7 @@ import TlAssignCreatorTasks from "./pages/tl/TlAssignCreatorTasks.jsx";
 import TlCreatorVideos from "./pages/tl/TlCreatorVideos.jsx";
 import TlSubmissions from "./pages/tl/TlSubmissions.jsx";
 import TlMeetingCoordinatorTasks from "./pages/tl/TlMeetingCoordinatorTasks.jsx";
+import MeetingCoordinatorActivity from "./pages/tl/MeetingCoordinatorActivity.jsx";
 import TlLeadGenerators from "./pages/tl/TlLeadGenerators.jsx";
 import LeadGeneratorDashboard from "./pages/lead-generator/LeadGeneratorDashboard.jsx";
 import MeetingCoordinatorDashboard from "./pages/meeting-coordinator/MeetingCoordinatorDashboard.jsx";
@@ -579,6 +580,22 @@ function App() {
           element={
             <ProtectedRoute allowedRoles={["trainer", "tl", "admin"]}>
               <TlCreatorVideos />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/tl/meeting-coordinator-activity"
+          element={
+            <ProtectedRoute allowedRoles={["trainer", "tl"]}>
+              <MeetingCoordinatorActivity role="trainer" />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/meeting-coordinator-activity"
+          element={
+            <ProtectedRoute allowedRoles={["admin"]}>
+              <MeetingCoordinatorActivity role="admin" />
             </ProtectedRoute>
           }
         />

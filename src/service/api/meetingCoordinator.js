@@ -95,3 +95,15 @@ export const updateApprovedLeadMeetingStatus = async (
   );
   return response.data;
 };
+
+// Day-by-day and monthly work of every meeting coordinator.
+// Admin responses also include each coordinator's salary.
+export const getMeetingCoordinatorActivity = async (
+  { month, role = "trainer" } = {},
+) => {
+  const base = role === "admin" ? "/admin" : "/trainer";
+  const response = await api.get(`${base}/meeting-coordinator/activity`, {
+    params: month ? { month } : undefined,
+  });
+  return response.data;
+};
