@@ -58,7 +58,7 @@ const ScoreModal = ({ entry, metrics, period, onClose, onSaved }) => {
       });
       onSaved();
     } catch (err) {
-      setError(err.response?.data?.message || "Save nahi ho paya");
+      setError(err.response?.data?.message || "Could not save");
     } finally {
       setSaving(false);
     }
@@ -137,7 +137,7 @@ const AdminBsc = () => {
     try {
       setData(await getBscEntries(period.month, period.year));
     } catch (err) {
-      setMessage(err.response?.data?.message || "Load nahi ho paya");
+      setMessage(err.response?.data?.message || "Could not load");
     } finally {
       setLoading(false);
     }
@@ -159,13 +159,13 @@ const AdminBsc = () => {
       setMessage(res.message);
       load();
     } catch (err) {
-      setMessage(err.response?.data?.message || "Declare nahi ho paya");
+      setMessage(err.response?.data?.message || "Could not declare");
     }
   };
 
   const clear = async () => {
     await clearEmployeeOfTheMonth(period.month, period.year);
-    setMessage("Award hata diya");
+    setMessage("Award removed");
     load();
   };
 
@@ -196,11 +196,11 @@ const AdminBsc = () => {
               onClick={() => declare()}
               className="ml-auto flex items-center gap-1.5 rounded-lg bg-amber-500 px-3 py-2 text-sm font-bold text-white"
             >
-              <Trophy size={15} /> Top scorer ko Employee of the Month banao
+              <Trophy size={15} /> Make top scorer Employee of the Month
             </button>
             {data?.awardEmployeeId && (
               <button onClick={clear} className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-600">
-                Award hatao
+                Remove award
               </button>
             )}
           </section>
