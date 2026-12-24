@@ -23,6 +23,7 @@ import {
   Video,
   Megaphone,
   Receipt,
+  Trophy,
 } from "lucide-react";
 import logo from "../assets/logo.png";
 
