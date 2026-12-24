@@ -1,5 +1,6 @@
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import ChatLauncher from "./components/ChatLauncher.jsx";
+import BscLauncher from "./components/BscWidget.jsx";
 import Login from "./pages/Login.jsx";
 
 import AdminDashboard from "./pages/admin/AdminDashboard";
@@ -17,6 +18,7 @@ import AddProjectClient from "./pages/admin/AddProjectClient.jsx";
 import ActiveClients from "./pages/admin/ActiveClients.jsx";
 import LeadGeneration from "./pages/admin/LeadGeneration.jsx";
 import InvoiceManagement from "./pages/admin/InvoiceManagement.jsx";
+import AdminBsc from "./pages/admin/AdminBsc.jsx";
 import ExpenseManagement from "./pages/admin/ExpenseManagement.jsx";
 import ProjectRevenue from "./pages/admin/ProjectRevenue.jsx";
 import EmployeeLeaveSummary from "./pages/EmployeeLeaveSummary.jsx";
@@ -202,6 +204,14 @@ function App() {
           element={
             <ProtectedRoute allowedRoles={["admin"]}>
               <AttendanceMonitoring />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/bsc"
+          element={
+            <ProtectedRoute allowedRoles={["admin"]}>
+              <AdminBsc />
             </ProtectedRoute>
           }
         />
@@ -635,6 +645,7 @@ function App() {
         <Route path="*" element={<DefaultRedirect />} />
       </Routes>
       <ChatLauncher />
+      <BscLauncher tokenKey="admin_token" />
     </BrowserRouter>
   );
 }

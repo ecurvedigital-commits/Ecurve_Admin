@@ -107,6 +107,7 @@ const Sidebar = ({ role: propRole }) => {
       path: "/meeting-coordinator-activity",
     },
     { label: "Salary & Attendance", icon: DollarSign, path: "/salary" },
+    { label: "BSC & Employee of Month", icon: Trophy, path: "/bsc" },
     { label: "Expense Management", icon: Receipt, path: "/expenses" },
     { label: "Project Revenue", icon: DollarSign, path: "/project-revenue" },
     {
