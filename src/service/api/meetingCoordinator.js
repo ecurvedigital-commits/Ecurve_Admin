@@ -107,3 +107,16 @@ export const getMeetingCoordinatorActivity = async (
   });
   return response.data;
 };
+
+// Daily targets (emails / one-to-one messages / follow-ups) that coordinators
+// work towards. Admins and trainers can change them.
+export const updateMeetingCoordinatorTargets = async (
+  targets,
+  { role = "trainer" } = {},
+) => {
+  const base = role === "admin" ? "/admin" : "/trainer";
+  const response = await api.put(`${base}/meeting-coordinator/targets`, {
+    targets,
+  });
+  return response.data;
+};

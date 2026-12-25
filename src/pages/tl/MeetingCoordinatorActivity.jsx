@@ -7,11 +7,15 @@ import {
   Mail,
   MessageCircle,
   PhoneCall,
+  Target,
   Wallet,
 } from "lucide-react";
 import Sidebar from "../../components/Sidebar";
 import Topbar from "../../components/Topbar";
-import { getMeetingCoordinatorActivity } from "../../service/api/meetingCoordinator";
+import {
+  getMeetingCoordinatorActivity,
+  updateMeetingCoordinatorTargets,
+} from "../../service/api/meetingCoordinator";
 import { adjustSalary } from "../../service/api/salary";
 
 const TYPES = [
@@ -82,6 +86,8 @@ const MeetingCoordinatorActivity = ({ role = "trainer" }) => {
   const [salaryInputs, setSalaryInputs] = useState({});
   const [salarySavingId, setSalarySavingId] = useState("");
   const [salaryMessage, setSalaryMessage] = useState("");
+  const [targetInputs, setTargetInputs] = useState(null);
+  const [targetsSaving, setTargetsSaving] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -117,6 +123,45 @@ const MeetingCoordinatorActivity = ({ role = "trainer" }) => {
       ? list
       : list.filter((entry) => entry.coordinator._id === coordinatorFilter);
   }, [report, coordinatorFilter]);
+
+  const startEditingTargets = () => {
+    setTargetInputs(
+      Object.fromEntries(
+        TYPES.map((type) => [type.value, report?.targets?.[type.value] ?? ""]),
+      ),
+    );
+  };
+
+  const handleSaveTargets = async () => {
+    try {
+      setTargetsSaving(true);
+      setErrorMessage("");
+      setSalaryMessage("");
+      const response = await updateMeetingCoordinatorTargets(
+        Object.fromEntries(
+          TYPES.map((type) => [
+            type.value,
+            String(targetInputs[type.value]).trim() === ""
+              ? null
+              : Number(targetInputs[type.value]),
+          ]),
+        ),
+        { role },
+      );
+      if (!response?.success) {
+        throw new Error(response?.message || "Failed to update targets.");
+      }
+      setSalaryMessage(response.message || "Targets updated.");
+      setTargetInputs(null);
+      setRefreshKey((key) => key + 1);
+    } catch (error) {
+      setErrorMessage(
+        error.response?.data?.message || error.message || "Failed to update targets.",
+      );
+    } finally {
+      setTargetsSaving(false);
+    }
+  };
 
   const handleSaveSalary = async (coordinatorId) => {
     const amount = Number(salaryInputs[coordinatorId]);
@@ -156,9 +201,9 @@ const MeetingCoordinatorActivity = ({ role = "trainer" }) => {
                 Daily &amp; monthly work
               </h2>
               <p className="mt-1 text-xs text-slate-500">
-                Emails (target 100/day), one-to-one messages (target 50/day) and
-                meeting follow-ups uploaded by each coordinator, with their
-                screenshots.
+                Emails, one-to-one messages and meeting follow-ups uploaded by
+                each coordinator, with their screenshots, measured against the
+                daily targets below.
               </p>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
@@ -193,6 +238,88 @@ const MeetingCoordinatorActivity = ({ role = "trainer" }) => {
                 </select>
               </label>
             </div>
+          </section>
+
+          <section className="rounded-3xl border border-slate-100 bg-white p-5 shadow-sm sm:p-7">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h3 className="flex items-center gap-2 text-base font-bold text-slate-900">
+                <Target className="h-4 w-4 text-indigo-600" />
+                Daily targets
+              </h3>
+              {!targetInputs && (
+                <button
+                  type="button"
+                  onClick={startEditingTargets}
+                  disabled={!report}
+                  className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                >
+                  Edit targets
+                </button>
+              )}
+            </div>
+            <div className="mt-4 grid gap-3 sm:grid-cols-3">
+              {TYPES.map((type) => {
+                const Icon = type.icon;
+                return (
+                  <div
+                    key={type.value}
+                    className="rounded-2xl border border-slate-100 bg-slate-50 p-4"
+                  >
+                    <p className="flex items-center gap-2 text-xs font-semibold text-slate-600">
+                      <Icon className="h-4 w-4 text-indigo-600" />
+                      {type.label}
+                    </p>
+                    {targetInputs ? (
+                      <input
+                        type="number"
+                        min="1"
+                        value={targetInputs[type.value]}
+                        onChange={(event) =>
+                          setTargetInputs((current) => ({
+                            ...current,
+                            [type.value]: event.target.value,
+                          }))
+                        }
+                        placeholder="No target"
+                        aria-label={`${type.label} daily target`}
+                        className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-indigo-500"
+                      />
+                    ) : (
+                      <p className="mt-2 text-2xl font-extrabold tabular-nums text-slate-900">
+                        {report?.targets?.[type.value] ?? "—"}
+                        <span className="text-xs font-semibold text-slate-400">
+                          {report?.targets?.[type.value] ? " per day" : " no target"}
+                        </span>
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+            {targetInputs && (
+              <div className="mt-4 flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleSaveTargets}
+                  disabled={targetsSaving}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
+                >
+                  {targetsSaving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                  Save targets
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTargetInputs(null)}
+                  disabled={targetsSaving}
+                  className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                >
+                  Cancel
+                </button>
+                <span className="text-[11px] text-slate-500">
+                  Leave a box empty for no target. Applies to all coordinators.
+                </span>
+              </div>
+            )}
           </section>
 
           {(errorMessage || salaryMessage) && (
