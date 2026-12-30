@@ -17,6 +17,9 @@ import TodayProjectTasks from "../../components/TodayProjectTasks";
 import ProjectStatusBoard from "../../components/ProjectStatusBoard";
 import ClientPromisesBoard from "../../components/ClientPromisesBoard";
 import FollowUpSheet from "../../components/FollowUpSheet";
+import SubtaskBoard from "../../components/SubtaskBoard";
+import ProjectUpdatesBoard from "../../components/ProjectUpdatesBoard";
+import DailyWorkReportCard from "../../components/DailyWorkReportCard";
 
 const AdminDashboard = () => {
   const [dashboard, setDashboard] = useState(null);
@@ -108,6 +111,8 @@ const AdminDashboard = () => {
 
         <main className="flex-1 min-h-0 p-4 sm:p-6 lg:p-8 space-y-7 overflow-y-auto">
           <ClientPromisesBoard role="admin" title="Active Client Promises" compact />
+          <SubtaskBoard />
+          <ProjectUpdatesBoard />
           <FollowUpSheet />
           <ProjectOnboardingDashboardSummary role="admin" />
           <TodayProjectTasks />
@@ -118,6 +123,7 @@ const AdminDashboard = () => {
           />
           <ProjectStatusBoard />
           <AdminProjectUploadProductivity />
+          <DailyWorkReportCard />
           <div className="space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-1">
                   <div>

@@ -1,4 +1,5 @@
 import axios from "axios";
+import { retryAfterWorkForm } from "../workGate";
 
 const api = axios.create({
   baseURL:
@@ -28,7 +29,7 @@ api.interceptors.response.use(
       localStorage.clear();
       window.location.href = `${import.meta.env.BASE_URL}login`;
     }
-    return Promise.reject(error);
+    return retryAfterWorkForm(api, error);
   },
 );
 

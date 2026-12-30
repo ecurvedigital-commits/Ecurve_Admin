@@ -60,6 +60,60 @@ const summarize = (report, period) => {
   };
 };
 
+const percentOf = (done, total) =>
+  total ? Math.round((done / total) * 100) : 0;
+
+const tone = (percent) =>
+  percent >= 75
+    ? { text: "text-emerald-600", bar: "bg-emerald-500" }
+    : percent >= 40
+      ? { text: "text-amber-600", bar: "bg-amber-500" }
+      : { text: "text-rose-600", bar: "bg-rose-500" };
+
+// Team figure and how many employees sit in each status.
+const Overview = ({ rows }) => {
+  const scored = rows.filter((row) => row.view.total);
+  const team = scored.length
+    ? Math.round(
+        scored.reduce(
+          (sum, row) => sum + percentOf(row.view.done, row.view.total),
+          0,
+        ) / scored.length,
+      )
+    : 0;
+
+  return (
+    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="rounded-2xl bg-slate-900 p-4 text-white">
+        <p className="text-[11px] font-semibold text-slate-300">
+          Team performance
+        </p>
+        <p className="mt-1 text-4xl font-black">{team}%</p>
+        <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/15">
+          <div
+            className={`h-full rounded-full ${tone(team).bar}`}
+            style={{ width: `${team}%` }}
+          />
+        </div>
+      </div>
+      {["done", "partial", "none"].map((key) => {
+        const count = scored.filter((row) => row.view.status === key).length;
+        return (
+          <div key={key} className={`rounded-2xl p-4 ${STATUS[key].badge}`}>
+            <p className="text-[11px] font-semibold">{STATUS[key].label}</p>
+            <p className="mt-1 text-4xl font-black">
+              {percentOf(count, scored.length)}%
+            </p>
+            <p className="mt-2 text-[11px] font-semibold">
+              {count} of {scored.length} employees
+            </p>
+          </div>
+        );
+      })}
+    </div>
+  );
+};
+
 const Bar = ({ done, total, color }) => (
   <div className="h-2 overflow-hidden rounded-full bg-slate-100">
     <div
@@ -123,7 +177,7 @@ export const ProductivityView = ({ reports, absentIds, loading, error }) => {
         <div>
           <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
             <ClipboardCheck className="h-4 w-4 text-sky-600" />
-            Employee Work Report
+            Performance
           </h2>
           <p className="mt-1 text-xs text-slate-500">
             {target
@@ -161,9 +215,12 @@ export const ProductivityView = ({ reports, absentIds, loading, error }) => {
       ) : rows.length === 0 ? (
         <p className="py-6 text-center text-xs text-slate-500">No employees found.</p>
       ) : (
+        <>
+        <Overview rows={rows} />
         <ul className="divide-y divide-slate-100 rounded-2xl border border-slate-200">
           {rows.map(({ report, view }) => {
             const style = STATUS[view.status];
+            const percent = percentOf(view.done, view.total);
             const open = openId === report.employeeId && view.total > 0;
             return (
               <li key={report.employeeId}>
@@ -172,7 +229,7 @@ export const ProductivityView = ({ reports, absentIds, loading, error }) => {
                   aria-expanded={open}
                   disabled={!view.total}
                   onClick={() => setOpenId(open ? "" : report.employeeId)}
-                  className="grid w-full items-center gap-3 p-4 text-left sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_7rem_1rem]"
+                  className="grid w-full items-center gap-3 p-4 text-left sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_5rem_7rem_1rem]"
                 >
                   <span className="flex min-w-0 items-center gap-3">
                     <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-slate-900 text-xs font-bold text-white">
@@ -196,7 +253,12 @@ export const ProductivityView = ({ reports, absentIds, loading, error }) => {
                     <span className="mb-1.5 block text-xs font-semibold text-slate-600">
                       {view.text}
                     </span>
-                    <Bar done={view.done} total={view.total} color={style.bar} />
+                    <Bar done={view.done} total={view.total} color={tone(percent).bar} />
+                  </span>
+                  <span
+                    className={`text-2xl font-black sm:text-right ${view.total ? tone(percent).text : "text-slate-300"}`}
+                  >
+                    {view.total ? `${percent}%` : "-"}
                   </span>
                   <span className={`justify-self-start rounded-full px-3 py-1 text-[11px] font-bold sm:justify-self-center ${style.badge}`}>
                     {style.label}
@@ -214,25 +276,30 @@ export const ProductivityView = ({ reports, absentIds, loading, error }) => {
             );
           })}
         </ul>
+        </>
       )}
     </section>
   );
 };
 
-const AdminProjectUploadProductivity = () => {
+// The trainer dashboard passes its own two loaders.
+const AdminProjectUploadProductivity = ({
+  getEmployees = getAdminProjectUploadProductivityEmployees,
+  getEmployee = getAdminEmployeeProjectUploadProductivity,
+}) => {
   const [state, setState] = useState({ reports: [], loading: true, error: "" });
 
   useEffect(() => {
     let active = true;
 
     const load = async () => {
-      const response = await getAdminProjectUploadProductivityEmployees();
+      const response = await getEmployees();
       const employees = (response?.employees || []).filter(
         (employee) => employee.isActive !== false,
       );
       const results = await Promise.allSettled(
         employees.map((employee) =>
-          getAdminEmployeeProjectUploadProductivity(employee._id),
+          getEmployee(employee._id),
         ),
       );
       const reports = results
@@ -271,7 +338,7 @@ const AdminProjectUploadProductivity = () => {
     return () => {
       active = false;
     };
-  }, []);
+  }, [getEmployees, getEmployee]);
 
   return <ProductivityView {...state} />;
 };
