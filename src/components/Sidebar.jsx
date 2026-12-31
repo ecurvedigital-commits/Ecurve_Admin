@@ -20,7 +20,6 @@ import {
   X,
   UserSearch,
   FileSpreadsheet,
-  Video,
   Megaphone,
   Receipt,
   Trophy,
@@ -84,11 +83,6 @@ const Sidebar = ({ role: propRole }) => {
     },
     { label: "Create Profile", icon: UserPlus, path: "/create-profile" },
     {
-      label: "Content Creators",
-      icon: Video,
-      path: "/content-creators",
-    },
-    {
       label: "Marketing Employees",
       icon: Megaphone,
       path: "/marketing-employees",
@@ -97,11 +91,6 @@ const Sidebar = ({ role: propRole }) => {
       label: "Marketing Targets & Reviews",
       icon: ClipboardCheck,
       path: "/marketing",
-    },
-    {
-      label: "Lead Generators & Rates",
-      icon: UserSearch,
-      path: "/lead-generators",
     },
     {
       label: "Coordinator Activity",
@@ -197,16 +186,6 @@ const Sidebar = ({ role: propRole }) => {
       path: "/tl/employee-task-activity",
     },
     {
-      label: "Assign Creator Tasks",
-      icon: Video,
-      path: "/tl/content-creator-tasks",
-    },
-    {
-      label: "Creator Video Reviews",
-      icon: ClipboardCheck,
-      path: "/tl/creator-videos",
-    },
-    {
       label: "Meeting Coordinator Tasks",
       icon: CalendarRange,
       path: "/tl/meeting-coordinator-tasks",
@@ -216,25 +195,12 @@ const Sidebar = ({ role: propRole }) => {
       icon: ClipboardList,
       path: "/tl/meeting-coordinator-activity",
     },
-    {
-      label: "Lead Generators",
-      icon: UserSearch,
-      path: "/tl/lead-generators",
-    },
     { label: "Employee Allocation", icon: Users2, path: "/tl/allocations" },
     { label: "Daily Tasks", icon: ListTodo, path: "/tl/daily-tasks" },
     {
       label: "Employee Task Updates",
       icon: ClipboardCheck,
       path: "/tl/submissions",
-    },
-  ];
-
-  const contentCreatorNavItems = [
-    {
-      label: "Creator Dashboard",
-      icon: LayoutDashboard,
-      path: "/content-creator/dashboard",
     },
   ];
 
@@ -255,19 +221,11 @@ const Sidebar = ({ role: propRole }) => {
     },
   ];
 
-  const leadGeneratorNavItems = [
-    {
-      label: "Lead Dashboard",
-      icon: LayoutDashboard,
-      path: "/lead-generator/dashboard",
-    },
-  ];
-
   const meetingCoordinatorNavItems = [
     {
-      label: "Approved Leads",
-      icon: ClipboardCheck,
-      path: "/meeting-coordinator/approved-leads",
+      label: "Dashboard",
+      icon: LayoutDashboard,
+      path: "/meeting-coordinator/dashboard",
     },
   ];
 
@@ -276,14 +234,10 @@ const Sidebar = ({ role: propRole }) => {
       ? adminNavItems
       : role === "hr"
         ? hrNavItems
-        : role === "contentcreator" || role === "creator"
-          ? contentCreatorNavItems
-          : role === "marketingemployee"
+        : role === "marketingemployee"
             ? marketingEmployeeNavItems
             : role === "employee"
               ? employeeNavItems
-            : role === "leadgenerator"
-              ? leadGeneratorNavItems
             : role === "meetingcoordinator"
               ? meetingCoordinatorNavItems
             : trainerNavItems;
@@ -293,16 +247,12 @@ const Sidebar = ({ role: propRole }) => {
       ? "SUPER ADMIN"
       : role === "hr"
         ? "HR MANAGER"
-        : role === "contentcreator" || role === "creator"
-          ? "CONTENT CREATOR"
-          : role === "marketingemployee"
+        : role === "marketingemployee"
             ? "MARKETING EMPLOYEE"
             : role === "employee"
               ? "EMPLOYEE"
           : role === "meetingcoordinator"
             ? "MEETING COORDINATOR"
-      : role === "leadgenerator"
-          ? "LEAD GENERATOR"
           : "TECHNICAL TRAINER";
 
   const roleBadgeStyle =
@@ -312,8 +262,6 @@ const Sidebar = ({ role: propRole }) => {
         ? "bg-purple-50 text-purple-600 border-purple-100"
         : role === "employee"
           ? "bg-indigo-50 text-indigo-600 border-indigo-100"
-        : role === "contentcreator" || role === "creator"
-          ? "bg-rose-50 text-rose-600 border-rose-100"
           : role === "marketingemployee"
             ? "bg-amber-50 text-amber-700 border-amber-100"
           : "bg-emerald-50 text-emerald-600 border-emerald-100";
@@ -324,9 +272,6 @@ const Sidebar = ({ role: propRole }) => {
     }
     if (role === "tl" || role === "trainer") {
       return "bg-emerald-600 text-white shadow-md shadow-emerald-600/20";
-    }
-    if (role === "contentcreator" || role === "creator") {
-      return "bg-rose-600 text-white shadow-md shadow-rose-600/20";
     }
     if (role === "marketingemployee") {
       return "bg-amber-600 text-white shadow-md shadow-amber-600/20";

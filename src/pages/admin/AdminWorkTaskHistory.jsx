@@ -5,11 +5,9 @@ import {
   CheckCircle2,
   ClipboardList,
   ExternalLink,
-  FileImage,
   Loader2,
   Trash2,
   UserRound,
-  Video,
 } from "lucide-react";
 import Sidebar from "../../components/Sidebar";
 import Topbar from "../../components/Topbar";
@@ -20,22 +18,9 @@ import {
   getAdminWorkTaskUsers,
 } from "../../service/api/adminWorkTasks";
 
-const normalizeRole = (role = "") => {
-  const value = String(role).toLowerCase().replace(/[\s-]/g, "_");
-  return value === "contentcreator" ? "content_creator" : value;
-};
-
 const getUserId = (user) => user?._id || user?.id || "";
 const getSubmissionList = (task) =>
   task?.submissions || task?.employeeSubmissions || task?.updates || [];
-const getTaskVideos = (task) => task?.videos || task?.videoSubmissions || [];
-const getVideoUrl = (video) =>
-  (typeof video === "string" ? video : "") ||
-  video?.videoUrl ||
-  video?.url ||
-  (typeof video?.video === "string" ? video.video : video?.video?.url) ||
-  "";
-
 const dateOnly = (value) => {
   if (!value) return "";
   const date = new Date(value);
@@ -61,13 +46,6 @@ const formatDate = (value, includeTime = false) => {
 const getEmployeeTaskDate = (task) =>
   task?.createdAt || task?.taskDate || task?.date;
 
-const getCreatorTaskDate = (task) =>
-  task?.periodStart ||
-  task?.taskDate ||
-  task?.weekStart ||
-  (task?.month ? `${task.month}-01` : "") ||
-  task?.createdAt;
-
 const getStatusStyle = (status = "pending") => {
   const value = String(status).toLowerCase();
   if (["completed", "approved", "accepted"].includes(value)) {
@@ -86,13 +64,10 @@ const AdminWorkTaskHistory = () => {
   const tasksPerPage = 5;
   const [users, setUsers] = useState([]);
   const [employeeTasks, setEmployeeTasks] = useState([]);
-  const [creatorTasks, setCreatorTasks] = useState([]);
   const [totals, setTotals] = useState({});
-  const [role, setRole] = useState("");
   const [userId, setUserId] = useState("");
   const [selectedDate, setSelectedDate] = useState("");
   const [employeePage, setEmployeePage] = useState(1);
-  const [creatorPage, setCreatorPage] = useState(1);
   const [loadingUsers, setLoadingUsers] = useState(true);
   const [loadingTasks, setLoadingTasks] = useState(true);
   const [errorMessage, setErrorMessage] = useState("");
@@ -119,7 +94,7 @@ const AdminWorkTaskHistory = () => {
           setErrorMessage(
             error.response?.data?.message ||
               error.message ||
-              "Failed to load employees and content creators.",
+              "Failed to load employees.",
           );
         }
       })
@@ -136,7 +111,6 @@ const AdminWorkTaskHistory = () => {
     let active = true;
     const filters = {};
     if (userId) filters.userId = userId;
-    if (role) filters.role = role;
 
     getAdminWorkTasks(filters)
       .then((response) => {
@@ -148,7 +122,6 @@ const AdminWorkTaskHistory = () => {
           setEmployeeTasks(
             payload.employeeTasks || response.employeeTasks || [],
           );
-          setCreatorTasks(payload.creatorTasks || response.creatorTasks || []);
           setTotals(payload.totals || response.totals || {});
           setErrorMessage("");
         }
@@ -156,7 +129,6 @@ const AdminWorkTaskHistory = () => {
       .catch((error) => {
         if (active) {
           setEmployeeTasks([]);
-          setCreatorTasks([]);
           setTotals({});
           setErrorMessage(
             error.response?.data?.message ||
@@ -172,15 +144,7 @@ const AdminWorkTaskHistory = () => {
     return () => {
       active = false;
     };
-  }, [userId, role]);
-
-  const filteredUsers = useMemo(
-    () =>
-      role
-        ? users.filter((user) => normalizeRole(user.role) === role)
-        : users,
-    [role, users],
-  );
+  }, [userId]);
 
   const filteredEmployeeTasks = useMemo(
     () =>
@@ -192,68 +156,20 @@ const AdminWorkTaskHistory = () => {
     [employeeTasks, selectedDate],
   );
 
-  const filteredCreatorTasks = useMemo(
-    () =>
-      selectedDate
-        ? creatorTasks.filter(
-            (task) => dateOnly(getCreatorTaskDate(task)) === selectedDate,
-          )
-        : creatorTasks,
-    [creatorTasks, selectedDate],
-  );
-
   const paginatedEmployeeTasks = useMemo(() => {
     const start = (employeePage - 1) * tasksPerPage;
     return filteredEmployeeTasks.slice(start, start + tasksPerPage);
   }, [employeePage, filteredEmployeeTasks]);
 
-  const paginatedCreatorTasks = useMemo(() => {
-    const start = (creatorPage - 1) * tasksPerPage;
-    return filteredCreatorTasks.slice(start, start + tasksPerPage);
-  }, [creatorPage, filteredCreatorTasks]);
-
-  const handleRoleChange = (event) => {
-    const nextRole = event.target.value;
-    setRole(nextRole);
-    setEmployeePage(1);
-    setCreatorPage(1);
-    if (
-      userId &&
-      (!nextRole ||
-        !users.some(
-          (user) =>
-            getUserId(user) === userId && normalizeRole(user.role) === nextRole,
-        ))
-    ) {
-      setUserId("");
-    }
-    setLoadingTasks(true);
-  };
-
   const handleUserChange = (event) => {
     const nextUserId = event.target.value;
     setUserId(nextUserId);
     setEmployeePage(1);
-    setCreatorPage(1);
-    if (nextUserId) {
-      const selectedUser = users.find((user) => getUserId(user) === nextUserId);
-      const selectedRole = normalizeRole(selectedUser?.role);
-      if (["employee", "content_creator"].includes(selectedRole)) {
-        setRole(selectedRole);
-      }
-    }
     setLoadingTasks(true);
   };
 
   const employeeTaskCount =
     totals.employeeTasks ?? totals.totalEmployeeTasks ?? employeeTasks.length;
-  const creatorTaskCount =
-    totals.creatorTasks ?? totals.totalCreatorTasks ?? creatorTasks.length;
-  const videoCount =
-    totals.creatorVideoSubmissions ??
-    totals.totalCreatorVideoSubmissions ??
-    creatorTasks.reduce((count, task) => count + getTaskVideos(task).length, 0);
-
   const handleDeleteTask = async () => {
     if (!taskToDelete || deleteLoading) return;
     const taskId = taskToDelete.task?._id || taskToDelete.task?.id;
@@ -266,67 +182,33 @@ const AdminWorkTaskHistory = () => {
       setDeleteLoading(true);
       setDeleteError("");
       setErrorMessage("");
-      const response = await deleteAdminWorkTask(taskToDelete.type, taskId);
+      const response = await deleteAdminWorkTask("employee", taskId);
       if (!response?.success) {
         throw new Error(response?.message || "Failed to delete task.");
       }
 
-      if (taskToDelete.type === "employee") {
-        setEmployeeTasks((previous) =>
-          previous.filter((task) => (task._id || task.id) !== taskId),
-        );
-        setEmployeePage((page) =>
-          Math.max(
+      setEmployeeTasks((previous) =>
+        previous.filter((task) => (task._id || task.id) !== taskId),
+      );
+      setEmployeePage((page) =>
+        Math.max(
+          1,
+          Math.min(
+            page,
+            Math.ceil(
+              Math.max(0, filteredEmployeeTasks.length - 1) / tasksPerPage,
+            ) || 1,
+          ),
+        ),
+      );
+      setTotals((previous) => ({
+        ...previous,
+        employeeTasks: Math.max(
+          0,
+          Number(previous.employeeTasks ?? previous.totalEmployeeTasks ?? employeeTaskCount) -
             1,
-            Math.min(
-              page,
-              Math.ceil(
-                Math.max(0, filteredEmployeeTasks.length - 1) / tasksPerPage,
-              ) || 1,
-            ),
-          ),
-        );
-        setTotals((previous) => ({
-          ...previous,
-          employeeTasks: Math.max(
-            0,
-            Number(previous.employeeTasks ?? previous.totalEmployeeTasks ?? employeeTaskCount) -
-              1,
-          ),
-        }));
-      } else {
-        const deletedVideoCount = getTaskVideos(taskToDelete.task).length;
-        setCreatorTasks((previous) =>
-          previous.filter((task) => (task._id || task.id) !== taskId),
-        );
-        setCreatorPage((page) =>
-          Math.max(
-            1,
-            Math.min(
-              page,
-              Math.ceil(
-                Math.max(0, filteredCreatorTasks.length - 1) / tasksPerPage,
-              ) || 1,
-            ),
-          ),
-        );
-        setTotals((previous) => ({
-          ...previous,
-          creatorTasks: Math.max(
-            0,
-            Number(previous.creatorTasks ?? previous.totalCreatorTasks ?? creatorTaskCount) -
-              1,
-          ),
-          creatorVideoSubmissions: Math.max(
-            0,
-            Number(
-              previous.creatorVideoSubmissions ??
-                previous.totalCreatorVideoSubmissions ??
-                videoCount,
-            ) - deletedVideoCount,
-          ),
-        }));
-      }
+        ),
+      }));
 
       setTaskToDelete(null);
       setSuccessMessage(response.message || "Task deleted successfully.");
@@ -367,31 +249,17 @@ const AdminWorkTaskHistory = () => {
           <section className="rounded-3xl border border-slate-100 bg-white p-5 shadow-sm sm:p-6">
             <div className="mb-5">
               <h2 className="text-sm font-bold text-slate-900">
-                Employee & creator task history
+                Employee task history
               </h2>
               <p className="mt-1 text-xs text-slate-500">
-                Browse daily employee tasks, creator schedules, and submitted
-                videos. Select a person to request their task history.
+                Browse daily employee tasks and submissions. Select a person to
+                request their task history.
               </p>
             </div>
-            <div className="grid gap-3 md:grid-cols-3">
+            <div className="grid gap-3 md:grid-cols-2">
               <label className="space-y-1.5">
                 <span className="block text-[10px] font-bold uppercase tracking-wide text-slate-500">
-                  User type
-                </span>
-                <select
-                  value={role}
-                  onChange={handleRoleChange}
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs outline-none focus:border-sky-500"
-                >
-                  <option value="">All users</option>
-                  <option value="employee">Employees</option>
-                  <option value="content_creator">Content creators</option>
-                </select>
-              </label>
-              <label className="space-y-1.5">
-                <span className="block text-[10px] font-bold uppercase tracking-wide text-slate-500">
-                  Employee / creator
+                  Employee
                 </span>
                 <select
                   value={userId}
@@ -402,7 +270,7 @@ const AdminWorkTaskHistory = () => {
                   <option value="">
                     {loadingUsers ? "Loading users..." : "All users"}
                   </option>
-                  {filteredUsers.map((user) => (
+                  {users.map((user) => (
                     <option key={getUserId(user)} value={getUserId(user)}>
                       {user.name}
                       {user.isActive === false ? " (Inactive)" : ""}
@@ -420,7 +288,6 @@ const AdminWorkTaskHistory = () => {
                   onChange={(event) => {
                     setSelectedDate(event.target.value);
                     setEmployeePage(1);
-                    setCreatorPage(1);
                   }}
                   className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-xs outline-none focus:border-sky-500"
                 />
@@ -432,7 +299,6 @@ const AdminWorkTaskHistory = () => {
                 onClick={() => {
                   setSelectedDate("");
                   setEmployeePage(1);
-                  setCreatorPage(1);
                 }}
                 className="mt-3 text-[11px] font-bold text-sky-700 hover:text-sky-800"
               >
@@ -448,18 +314,6 @@ const AdminWorkTaskHistory = () => {
                 value: employeeTaskCount,
                 icon: ClipboardList,
                 iconStyle: "bg-sky-50 text-sky-600",
-              },
-              {
-                label: "Creator tasks",
-                value: creatorTaskCount,
-                icon: Video,
-                iconStyle: "bg-indigo-50 text-indigo-600",
-              },
-              {
-                label: "Creator video submissions",
-                value: videoCount,
-                icon: FileImage,
-                iconStyle: "bg-emerald-50 text-emerald-600",
               },
             ].map((stat) => {
               const Icon = stat.icon;
@@ -493,8 +347,7 @@ const AdminWorkTaskHistory = () => {
             </div>
           ) : (
             <>
-              {(role === "" || role === "employee") && (
-                <section className="space-y-4">
+              <section className="space-y-4">
                   <div className="flex items-center justify-between">
                     <div>
                       <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
@@ -652,173 +505,14 @@ const AdminWorkTaskHistory = () => {
                     onPageChange={setEmployeePage}
                   />
                 </section>
-              )}
-
-              {(role === "" || role === "content_creator") && (
-                <section className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
-                        <Video className="h-4 w-4 text-indigo-600" />
-                        Content creator tasks
-                      </h2>
-                      <p className="mt-1 text-xs text-slate-500">
-                        Creator task schedule, trainer, status and uploaded
-                        videos with review state.
-                      </p>
-                    </div>
-                    <span className="rounded-full bg-indigo-50 px-3 py-1 text-[10px] font-bold text-indigo-700">
-                      {filteredCreatorTasks.length}
-                    </span>
-                  </div>
-                  {filteredCreatorTasks.length === 0 ? (
-                    <EmptyState message="No creator tasks found for these filters." />
-                  ) : (
-                    <div className="grid gap-4 xl:grid-cols-2">
-                      {paginatedCreatorTasks.map((task, index) => {
-                        const taskId = task._id || task.id || index;
-                        const videos = getTaskVideos(task);
-                        const creator =
-                          task.creator || task.creatorId || task.user || {};
-                        const trainer =
-                          task.trainer || task.trainerId || task.assignedBy || {};
-                        return (
-                          <article
-                            key={taskId}
-                            className="space-y-4 rounded-2xl border border-slate-100 bg-white p-5 shadow-sm"
-                          >
-                            <div className="flex items-start justify-between gap-3">
-                              <div className="min-w-0">
-                                <div className="flex flex-wrap items-center gap-2">
-                                  <span className="rounded-full bg-indigo-50 px-2.5 py-1 text-[9px] font-bold uppercase text-indigo-700">
-                                    {task.scheduleType || "Creator task"}
-                                  </span>
-                                  {task.videoCount != null && (
-                                    <span className="text-[10px] font-semibold text-slate-500">
-                                      {task.videoCount} video(s)
-                                    </span>
-                                  )}
-                                </div>
-                                <h3 className="mt-2 break-words text-sm font-bold text-slate-900">
-                                  {task.title || "Untitled creator task"}
-                                </h3>
-                              </div>
-                              <div className="flex shrink-0 items-center gap-2">
-                                <span
-                                  className={`rounded-full border px-2.5 py-1 text-[10px] font-bold capitalize ${getStatusStyle(task.status)}`}
-                                >
-                                  {task.status || "Assigned"}
-                                </span>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setDeleteError("");
-                                    setTaskToDelete({ task, type: "creator" });
-                                  }}
-                                  className="rounded-lg border border-rose-200 p-2 text-rose-600 transition hover:bg-rose-50"
-                                  aria-label={`Delete creator task ${task.title || ""}`}
-                                  title="Delete task and linked submission records"
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                </button>
-                              </div>
-                            </div>
-                            {(task.script || task.description) && (
-                              <p className="whitespace-pre-wrap break-words rounded-xl bg-slate-50 p-3 text-xs leading-5 text-slate-600">
-                                {task.script || task.description}
-                              </p>
-                            )}
-                            <div className="flex flex-wrap gap-x-5 gap-y-2 border-t border-slate-100 pt-3 text-[11px] text-slate-500">
-                              <span className="inline-flex items-center gap-1.5">
-                                <CalendarDays className="h-3.5 w-3.5" />
-                                Schedule {formatDate(getCreatorTaskDate(task))}
-                              </span>
-                              <span className="inline-flex items-center gap-1.5">
-                                <UserRound className="h-3.5 w-3.5" />
-                                Trainer {trainer.name || "—"}
-                              </span>
-                              {creator.name && (
-                                <span>Creator: {creator.name}</span>
-                              )}
-                            </div>
-
-                            <div className="border-t border-slate-100 pt-3">
-                              <p className="mb-2 text-[10px] font-bold uppercase tracking-wide text-slate-500">
-                                Uploaded videos ({videos.length})
-                              </p>
-                              {videos.length === 0 ? (
-                                <p className="text-xs text-slate-400">
-                                  No videos submitted for this task.
-                                </p>
-                              ) : (
-                                <div className="space-y-3">
-                                  {videos.map((video, videoIndex) => {
-                                    const videoUrl = getVideoUrl(video);
-                                    return (
-                                      <div
-                                        key={
-                                          video._id ||
-                                          video.id ||
-                                          videoIndex
-                                        }
-                                        className="rounded-xl bg-slate-50 p-3"
-                                      >
-                                        <div className="flex flex-wrap items-center justify-between gap-2">
-                                          <span className="text-[10px] text-slate-500">
-                                            {formatDate(
-                                              video.submittedAt ||
-                                                video.createdAt,
-                                              true,
-                                            )}
-                                          </span>
-                                          <span
-                                            className={`rounded-full border px-2 py-0.5 text-[9px] font-bold capitalize ${getStatusStyle(video.reviewStatus)}`}
-                                          >
-                                            {video.reviewStatus || "Pending"}
-                                          </span>
-                                        </div>
-                                        {videoUrl && (
-                                          <a
-                                            href={videoUrl}
-                                            target="_blank"
-                                            rel="noreferrer"
-                                            className="mt-2 inline-flex items-center gap-1 text-[10px] font-bold text-indigo-700"
-                                          >
-                                            Open video{" "}
-                                            <ExternalLink className="h-3 w-3" />
-                                          </a>
-                                        )}
-                                      </div>
-                                    );
-                                  })}
-                                </div>
-                              )}
-                            </div>
-                          </article>
-                        );
-                      })}
-                    </div>
-                  )}
-                  <TaskPagination
-                    page={creatorPage}
-                    pageSize={tasksPerPage}
-                    totalItems={filteredCreatorTasks.length}
-                    onPageChange={setCreatorPage}
-                  />
-                </section>
-              )}
             </>
           )}
         </main>
       </div>
       <ConfirmModal
         isOpen={Boolean(taskToDelete)}
-        title={`Delete ${taskToDelete?.type === "creator" ? "creator" : "employee"} task?`}
-        message={
-          taskToDelete?.type === "creator"
-            ? `Delete "${taskToDelete.task?.title || "this creator task"}" and its linked video-submission records? External video files/URLs will remain in storage.`
-            : `Delete "${taskToDelete?.task?.title || "this employee task"}" and its embedded employee submissions?`
-        }
+        title="Delete employee task?"
+        message={`Delete "${taskToDelete?.task?.title || "this employee task"}" and its embedded employee submissions?`}
         confirmText="Yes, delete"
         isLoading={deleteLoading}
         error={deleteError}

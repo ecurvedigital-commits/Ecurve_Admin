@@ -60,13 +60,7 @@ const Login = () => {
             data.user?.role === "meeting-coordinator" ||
             data.user?.role === "meetingCoordinator"
           ) {
-            navigate("/meeting-coordinator/approved-leads");
-          } else if (
-            data.user?.role === "lead_generator" ||
-            data.user?.role === "lead-generator" ||
-            data.user?.role === "leadGenerator"
-          ) {
-            navigate("/lead-generator/dashboard");
+            navigate("/meeting-coordinator/dashboard");
           } else {
             navigate("/admin");
           }

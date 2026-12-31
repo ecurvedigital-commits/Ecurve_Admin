@@ -23,10 +23,8 @@ import AdminBsc from "./pages/admin/AdminBsc.jsx";
 import ExpenseManagement from "./pages/admin/ExpenseManagement.jsx";
 import ProjectRevenue from "./pages/admin/ProjectRevenue.jsx";
 import EmployeeLeaveSummary from "./pages/EmployeeLeaveSummary.jsx";
-import AdminContentCreators from "./pages/admin/AdminContentCreators.jsx";
 import AdminWorkTaskHistory from "./pages/admin/AdminWorkTaskHistory.jsx";
 import AdminMarketingEmployees from "./pages/admin/AdminMarketingEmployees.jsx";
-import AdminLeadGenerators from "./pages/admin/AdminLeadGenerators.jsx";
 import MarketingEmployeeProfile from "./pages/admin/MarketingEmployeeProfile.jsx";
 import MarketingManagement from "./pages/tl/MarketingManagement.jsx";
 
@@ -45,18 +43,13 @@ import TlProjects from "./pages/tl/TlProjects.jsx";
 import TlEmployeeTaskActivity from "./pages/tl/TlEmployeeTaskActivity.jsx";
 import TlAllocations from "./pages/tl/TlAllocations.jsx";
 import TlAssignTasks from "./pages/tl/TlAssignTasks.jsx";
-import TlAssignCreatorTasks from "./pages/tl/TlAssignCreatorTasks.jsx";
-import TlCreatorVideos from "./pages/tl/TlCreatorVideos.jsx";
 import TlSubmissions from "./pages/tl/TlSubmissions.jsx";
 import TlMeetingCoordinatorTasks from "./pages/tl/TlMeetingCoordinatorTasks.jsx";
 import MeetingCoordinatorActivity from "./pages/tl/MeetingCoordinatorActivity.jsx";
-import TlLeadGenerators from "./pages/tl/TlLeadGenerators.jsx";
-import LeadGeneratorDashboard from "./pages/lead-generator/LeadGeneratorDashboard.jsx";
 import MeetingCoordinatorDashboard from "./pages/meeting-coordinator/MeetingCoordinatorDashboard.jsx";
 
 import DailyTasks from "./pages/DailyTasks.jsx";
 import Hrms from "./pages/Hrms/Hrms.jsx";
-import ContentCreatorDashboard from "./pages/content-creator/ContentCreatorDashboard.jsx";
 import EmployeeClientProjects from "./pages/employee/EmployeeClientProjects.jsx";
 
 const getToken = () => {
@@ -75,11 +68,7 @@ const getRolePath = (role = "") => {
   const r = role.toLowerCase().replace(/[\s_-]/g, "");
   if (r === "hr") return "/hr";
   if (r === "trainer" || r === "tl") return "/tl";
-  if (r === "leadgenerator") return "/lead-generator/dashboard";
-  if (r === "meetingcoordinator") return "/meeting-coordinator/approved-leads";
-  if (r === "contentcreator" || r === "creator") {
-    return "/content-creator/dashboard";
-  }
+  if (r === "meetingcoordinator") return "/meeting-coordinator/dashboard";
   if (r === "marketingemployee") return "/marketing/profile";
   if (r === "employee") return "/employee/projects";
   return "/dashboard";
@@ -249,26 +238,10 @@ function App() {
           }
         />
         <Route
-          path="/content-creators"
-          element={
-            <ProtectedRoute allowedRoles={["admin"]}>
-              <AdminContentCreators />
-            </ProtectedRoute>
-          }
-        />
-        <Route
           path="/marketing-employees"
           element={
             <ProtectedRoute allowedRoles={["admin"]}>
               <AdminMarketingEmployees />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/lead-generators"
-          element={
-            <ProtectedRoute allowedRoles={["admin"]}>
-              <AdminLeadGenerators />
             </ProtectedRoute>
           }
         />
@@ -323,31 +296,7 @@ function App() {
           }
         />
         <Route
-          path="/content-creator/dashboard"
-          element={
-            <ProtectedRoute
-              allowedRoles={["content-creator", "contentcreator", "creator"]}
-            >
-              <ContentCreatorDashboard />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/lead-generator/dashboard"
-          element={
-            <ProtectedRoute
-              allowedRoles={[
-                "lead_generator",
-                "lead-generator",
-                "leadgenerator",
-              ]}
-            >
-              <LeadGeneratorDashboard />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/meeting-coordinator/approved-leads"
+          path="/meeting-coordinator/dashboard"
           element={
             <ProtectedRoute
               allowedRoles={[
@@ -587,22 +536,6 @@ function App() {
           }
         />
         <Route
-          path="/tl/content-creator-tasks"
-          element={
-            <ProtectedRoute allowedRoles={["trainer", "tl", "admin"]}>
-              <TlAssignCreatorTasks />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/tl/creator-videos"
-          element={
-            <ProtectedRoute allowedRoles={["trainer", "tl", "admin"]}>
-              <TlCreatorVideos />
-            </ProtectedRoute>
-          }
-        />
-        <Route
           path="/tl/meeting-coordinator-activity"
           element={
             <ProtectedRoute allowedRoles={["trainer", "tl"]}>
@@ -623,14 +556,6 @@ function App() {
           element={
             <ProtectedRoute allowedRoles={["trainer", "tl"]}>
               <TlMeetingCoordinatorTasks />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/tl/lead-generators"
-          element={
-            <ProtectedRoute allowedRoles={["trainer", "tl"]}>
-              <TlLeadGenerators />
             </ProtectedRoute>
           }
         />

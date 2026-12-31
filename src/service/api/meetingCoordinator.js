@@ -68,34 +68,6 @@ export const getMeetingCoordinatorTasks = async (filters = {}) => {
   return response.data;
 };
 
-export const getApprovedLeadTasks = async (filters = {}) => {
-  const params = Object.fromEntries(
-    Object.entries(filters).filter(
-      ([, value]) => value !== "" && value !== undefined && value !== null,
-    ),
-  );
-  const response = await api.get("/meeting-coordinator/approved-leads", {
-    params,
-  });
-  return response.data;
-};
-
-export const updateApprovedLeadMeetingStatus = async (
-  leadId,
-  meetingStatus,
-  screenshot,
-) => {
-  const formData = new FormData();
-  formData.append("meetingStatus", meetingStatus);
-  if (screenshot) formData.append("screenshot", screenshot);
-
-  const response = await api.patch(
-    `/meeting-coordinator/approved-leads/${encodeURIComponent(leadId)}/meeting-status`,
-    formData,
-  );
-  return response.data;
-};
-
 // Day-by-day and monthly work of every meeting coordinator.
 // Admin responses also include each coordinator's salary.
 export const getMeetingCoordinatorActivity = async (

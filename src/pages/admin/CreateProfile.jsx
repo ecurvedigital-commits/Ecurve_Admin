@@ -18,7 +18,6 @@ import { createEmployee } from "../../service/api/emp";
 import { createHr } from "../../service/api/hr";
 import { createTrainer } from "../../service/api/trainer";
 import { createMeetingCoordinator } from "../../service/api/meetingCoordinator";
-import { createLeadGenerator } from "../../service/api/leadGenerator";
 import {
   getAdminUsers,
   deleteEmployee,
@@ -94,9 +93,6 @@ const CreateProfile = () => {
     } else if (role === "meeting_coordinator") {
       dept = "Operations";
       desig = "Meeting Coordinator";
-    } else if (role === "lead_generator") {
-      dept = "Sales & Marketing";
-      desig = "Lead Generator";
     }
 
     setNewUser({
@@ -138,8 +134,6 @@ const CreateProfile = () => {
         data = await createTrainer(payload);
       } else if (newUser.role === "meeting_coordinator") {
         data = await createMeetingCoordinator(payload);
-      } else if (newUser.role === "lead_generator") {
-        data = await createLeadGenerator(payload);
       } else {
         data = await createEmployee(payload);
       }
@@ -433,7 +427,6 @@ const CreateProfile = () => {
                       "hr",
                       "trainer",
                       "meeting_coordinator",
-                      "lead_generator",
                     ].map((r) => (
                       <button
                         key={r}
@@ -445,11 +438,7 @@ const CreateProfile = () => {
                             : "bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100"
                         }`}
                       >
-                        {r === "meeting_coordinator"
-                          ? "Meeting Coordinator"
-                          : r === "lead_generator"
-                            ? "Lead Generator"
-                          : r}
+                        {r === "meeting_coordinator" ? "Meeting Coordinator" : r}
                       </button>
                     ))}
                   </div>
@@ -520,11 +509,10 @@ const CreateProfile = () => {
                   <div>
                     <label className="font-semibold text-slate-700 block mb-1">
                       Phone Number
-                      {newUser.role === "lead_generator" && " (Optional)"}
                     </label>
                     <input
                       type="text"
-                      required={newUser.role !== "lead_generator"}
+                      required
                       placeholder="9876543210"
                       value={newUser.phone}
                       onChange={(e) =>
@@ -539,11 +527,10 @@ const CreateProfile = () => {
                   <div>
                     <label className="font-semibold text-slate-700 block mb-1">
                       Designation
-                      {newUser.role === "lead_generator" && " (Optional)"}
                     </label>
                     <input
                       type="text"
-                      required={newUser.role !== "lead_generator"}
+                      required
                       placeholder="Frontend Developer"
                       value={newUser.designation}
                       onChange={(e) =>
@@ -555,11 +542,10 @@ const CreateProfile = () => {
                   <div>
                     <label className="font-semibold text-slate-700 block mb-1">
                       Department
-                      {newUser.role === "lead_generator" && " (Optional)"}
                     </label>
                     <input
                       type="text"
-                      required={newUser.role !== "lead_generator"}
+                      required
                       placeholder="Engineering"
                       value={newUser.department}
                       onChange={(e) =>
@@ -637,7 +623,6 @@ const CreateProfile = () => {
                       label: "Meeting Coordinators",
                       value: "meeting_coordinator",
                     },
-                    { label: "Lead Generators", value: "lead_generator" },
                   ].map((filter) => (
                     <button
                       key={filter.value}

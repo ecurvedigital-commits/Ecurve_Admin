@@ -1,4 +1,4 @@
-// "content_creator" -> "Content Creator", "hr" -> "HR".
+// "marketing_employee" -> "Marketing Employee", "hr" -> "HR".
 export const getRoleLabel = (role = "") =>
   role === "hr"
     ? "HR"
