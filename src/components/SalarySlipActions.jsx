@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Download, Send } from "lucide-react";
+import { Download, Send, Trash2 } from "lucide-react";
 import api from "../service/Interceptor/axios";
 import { downloadPdf } from "../service/download";
 
@@ -63,6 +63,39 @@ const SalarySlipActions = ({ employee, month, year }) => {
     }
   };
 
+  const remove = async (everyone) => {
+    const who = everyone ? "EVERYONE" : employee.name;
+    if (
+      !window.confirm(
+        `Delete the ${period} salary slip of ${who}? It will be removed from their dashboard.`,
+      )
+    ) {
+      return;
+    }
+    setBusy(true);
+    setMessage({ text: "", failed: false });
+    try {
+      const { data } = await api.delete(
+        everyone ? "/salary-slips" : `/salary-slips/${slip._id}`,
+        { params: everyone ? { month, year } : {}, timeout: 60000 },
+      );
+      setMessage({
+        text: data.deleted
+          ? `${data.deleted} salary slip(s) deleted.`
+          : "No salary slip had been sent for this month.",
+        failed: false,
+      });
+      load();
+    } catch (error) {
+      setMessage({
+        text: error.response?.data?.message || "Could not delete the salary slip.",
+        failed: true,
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <section className="space-y-3 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -105,7 +138,26 @@ const SalarySlipActions = ({ employee, month, year }) => {
             disabled={busy}
             className="rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white disabled:opacity-50"
           >
-            {busy ? "Sending..." : "Send to everyone"}
+            {busy ? "Please wait..." : "Send to everyone"}
+          </button>
+          {slip && (
+            <button
+              type="button"
+              onClick={() => remove(false)}
+              disabled={busy}
+              className="flex items-center gap-2 rounded-xl border border-rose-200 px-3.5 py-2 text-xs font-bold text-rose-600 disabled:opacity-50"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              Delete
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => remove(true)}
+            disabled={busy}
+            className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-bold text-rose-700 disabled:opacity-50"
+          >
+            Delete for everyone
           </button>
         </div>
       </div>
