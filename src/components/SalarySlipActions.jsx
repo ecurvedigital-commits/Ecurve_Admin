@@ -13,18 +13,24 @@ const SalarySlipActions = ({ employee, month, year }) => {
   const userId = employee?._id;
   const key = `${userId}-${month}-${year}`;
   const [sent, setSent] = useState({ key: "", slip: null });
+  const [list, setList] = useState({ period: "", slips: [] });
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState({ text: "", failed: false });
   const slip = sent.key === key ? sent.slip : null;
   const period = `${MONTHS[month]} ${year}`;
+  const slips = list.period === period ? list.slips : [];
 
   const load = useCallback(() => {
+    api
+      .get("/salary-slips/month", { params: { month, year }, timeout: 60000 })
+      .then(({ data }) => setList({ period, slips: data.slips || [] }))
+      .catch(() => setList({ period, slips: [] }));
     if (!userId) return;
     api
       .get("/salary-slips", { params: { userId, month, year }, timeout: 60000 })
       .then(({ data }) => setSent({ key, slip: data.slip }))
       .catch(() => setSent({ key, slip: null }));
-  }, [userId, month, year, key]);
+  }, [userId, month, year, key, period]);
 
   useEffect(() => {
     load();
@@ -165,6 +171,43 @@ const SalarySlipActions = ({ employee, month, year }) => {
         <p role="status" className={`text-xs font-medium ${message.failed ? "text-rose-600" : "text-emerald-700"}`}>
           {message.text}
         </p>
+      )}
+      {slips.length > 0 && (
+        <div className="max-h-80 overflow-auto rounded-xl border border-slate-200">
+          <table className="w-full min-w-[480px] text-left text-xs">
+            <thead className="sticky top-0 bg-slate-50 text-[11px] uppercase text-slate-500">
+              <tr>
+                {[`Sent for ${period} (${slips.length})`, "Designation", "Net pay", ""].map((heading) => (
+                  <th key={heading} className="px-3 py-2 font-bold">{heading}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 text-slate-700">
+              {slips.map((row) => (
+                <tr key={row._id}>
+                  <td className="px-3 py-2 font-bold">{row.name}</td>
+                  <td className="px-3 py-2">{row.designation}</td>
+                  <td className="px-3 py-2">₹{row.netPay.toLocaleString("en-IN")}</td>
+                  <td className="px-3 py-2 text-right">
+                    <button
+                      type="button"
+                      aria-label={`Download salary slip of ${row.name}`}
+                      onClick={() =>
+                        downloadPdf(
+                          `/salary-slips/${row._id}/pdf`,
+                          `salary-slip-${row.name}-${row.month}-${row.year}.pdf`,
+                        ).catch((error) => setMessage({ text: error.message, failed: true }))
+                      }
+                      className="rounded-lg border border-slate-200 p-1.5 text-sky-600"
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </section>
   );
