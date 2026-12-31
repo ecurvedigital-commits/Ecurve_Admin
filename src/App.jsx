@@ -2,6 +2,7 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import ChatLauncher from "./components/ChatLauncher.jsx";
 import BscLauncher from "./components/BscWidget.jsx";
 import Login from "./pages/Login.jsx";
+import OfferLetters from "./pages/OfferLetters.jsx";
 
 import AdminDashboard from "./pages/admin/AdminDashboard";
 import DailyProjectTaskReport from "./pages/ClientProjectTaskDailyReport.jsx";
@@ -196,6 +197,14 @@ function App() {
           element={
             <ProtectedRoute allowedRoles={["admin", "trainer", "tl"]}>
               <Hrms />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/offer-letters"
+          element={
+            <ProtectedRoute allowedRoles={["admin", "trainer", "tl"]}>
+              <OfferLetters />
             </ProtectedRoute>
           }
         />

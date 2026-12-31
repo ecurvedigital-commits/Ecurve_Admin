@@ -11,6 +11,8 @@ import PendingTaskUploads from "../../components/PendingTaskUploads";
 import ClientPromisesBoard from "../../components/ClientPromisesBoard";
 import DailyWorkReportCard from "../../components/DailyWorkReportCard";
 import SubtaskBoard from "../../components/SubtaskBoard";
+import MySubtasks from "../../components/MySubtasks";
+import MyDocuments from "../../components/MyDocuments";
 import ProjectUpdatesBoard from "../../components/ProjectUpdatesBoard";
 import FollowUpSheet from "../../components/FollowUpSheet";
 import AdminProjectUploadProductivity from "../admin/AdminProjectUploadProductivity";
@@ -31,6 +33,8 @@ const TlDashboard = () => {
           <FollowUpSheet />
           <TrainerAttendancePunch />
           <SubtaskBoard canAssign />
+          <MySubtasks />
+          <MyDocuments />
           <ProjectUpdatesBoard />
           <DailyWorkReportCard />
           <PendingTaskUploads />

@@ -1,3 +1,4 @@
+import SalarySlipActions from "../../components/SalarySlipActions";
 import { useState, useRef, useEffect, useCallback } from "react";
 import {
   ChevronLeft,
@@ -678,6 +679,19 @@ const Hrms = () => {
               {employeesError}
             </p>
           )}
+
+          {reportMode === "monthly" &&
+            ["admin", "trainer", "tl"].includes(
+              String(
+                JSON.parse(localStorage.getItem("admin_user") || "{}").role,
+              ).toLowerCase(),
+            ) && (
+              <SalarySlipActions
+                employee={selectedEmp}
+                month={month}
+                year={year}
+              />
+            )}
 
           {reportMode === "monthly" ? (
             <>

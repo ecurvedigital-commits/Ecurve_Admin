@@ -74,6 +74,7 @@ const Sidebar = ({ role: propRole }) => {
     },
     { label: "Project Reports", icon: FileText, path: "/project-reports" },
     { label: "HRMS", icon: CalendarRange, path: "/hrms" },
+    { label: "Offer Letters", icon: FileText, path: "/offer-letters" },
     { label: "Active Clients", icon: UserCheck, path: "/active-clients" },
     { label: "Client Promises", icon: ClipboardCheck, path: "/client-promises" },
     {
@@ -164,6 +165,7 @@ const Sidebar = ({ role: propRole }) => {
     },
     { label: "Project Reports", icon: FileText, path: "/project-reports" },
     { label: "HRMS", icon: CalendarRange, path: "/hrms" },
+    { label: "Offer Letters", icon: FileText, path: "/offer-letters" },
     {
       label: "Marketing Targets & Reviews",
       icon: Megaphone,

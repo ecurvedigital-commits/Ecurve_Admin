@@ -47,7 +47,7 @@ const Topbar = ({ title, role: propRole }) => {
           />
         </div>
 
-        {userRole !== "hr" && <NotificationBell />}
+        <NotificationBell />
 
         <div className="flex items-center gap-2.5 pl-2 sm:pl-3 border-l border-slate-200">
           {userPhoto ? (

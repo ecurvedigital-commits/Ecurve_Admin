@@ -1,3 +1,5 @@
+import MySubtasks from "../../components/MySubtasks";
+import MyDocuments from "../../components/MyDocuments";
 import { useEffect, useState } from "react";
 import {
   AlertCircle,
@@ -153,6 +155,8 @@ const MarketingEmployeeProfile = () => {
       <div className="flex min-w-0 flex-1 flex-col">
         <Topbar title="My Marketing Profile" role="marketing_employee" />
         <main className="flex-1 space-y-6 overflow-y-auto p-5 sm:p-8">
+          <MySubtasks />
+          <MyDocuments />
           {(errorMessage || successMessage) && (
             <div
               role="status"
