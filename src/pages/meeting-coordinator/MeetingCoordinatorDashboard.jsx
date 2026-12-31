@@ -1,4 +1,5 @@
 import MySubtasks from "../../components/MySubtasks";
+import MyAttendance from "../../components/MyAttendance";
 import MyDocuments from "../../components/MyDocuments";
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -142,6 +143,7 @@ const MeetingCoordinatorDashboard = () => {
         <Topbar title="Approved Leads" role="meeting_coordinator" />
         <main className="flex-1 space-y-6 overflow-y-auto p-5 sm:p-8">
           <MySubtasks />
+          <MyAttendance />
           <MyDocuments />
           <ClientPromisesBoard
             role="coordinator"

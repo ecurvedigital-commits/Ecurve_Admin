@@ -1,4 +1,5 @@
 import MySubtasks from "../../components/MySubtasks";
+import MyAttendance from "../../components/MyAttendance";
 import MyDocuments from "../../components/MyDocuments";
 import { useEffect, useState } from "react";
 import {
@@ -156,6 +157,7 @@ const MarketingEmployeeProfile = () => {
         <Topbar title="My Marketing Profile" role="marketing_employee" />
         <main className="flex-1 space-y-6 overflow-y-auto p-5 sm:p-8">
           <MySubtasks />
+          <MyAttendance />
           <MyDocuments />
           {(errorMessage || successMessage) && (
             <div

@@ -1,4 +1,5 @@
 import MySubtasks from "../../components/MySubtasks";
+import MyAttendance from "../../components/MyAttendance";
 import MyDocuments from "../../components/MyDocuments";
 import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
@@ -170,6 +171,7 @@ const HrDashboard = () => {
         <Topbar title="Human Resources Portal" role="hr" />
         <main className="flex-1 p-6 sm:p-8 space-y-6 overflow-y-auto">
           <MySubtasks />
+          <MyAttendance />
           <MyDocuments />
           {loading ? (
             <div className="py-24 flex justify-center items-center gap-2 text-slate-400 text-xs">

@@ -1,4 +1,5 @@
 import MySubtasks from "../../components/MySubtasks";
+import MyAttendance from "../../components/MyAttendance";
 import MyDocuments from "../../components/MyDocuments";
 import {
   CalendarDays,
@@ -56,6 +57,7 @@ const ContentCreatorDashboard = () => {
         <Topbar title="Content Creator Dashboard" role="content-creator" />
         <main className="flex-1 space-y-6 overflow-y-auto p-5 sm:p-8">
           <MySubtasks />
+          <MyAttendance />
           <MyDocuments />
           <section className="overflow-hidden rounded-3xl bg-gradient-to-br from-rose-600 via-pink-600 to-orange-500 p-6 text-white shadow-lg shadow-rose-200/50 sm:p-8">
             <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-center">

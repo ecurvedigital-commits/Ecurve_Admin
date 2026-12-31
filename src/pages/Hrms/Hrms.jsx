@@ -119,6 +119,7 @@ const Hrms = () => {
     weekends: 0,
     present: 0,
     absent: 0,
+    shortLeave: 0,
     halfDay: 0,
     leaves: 0,
   });
@@ -482,6 +483,8 @@ const Hrms = () => {
         return "bg-rose-50 text-rose-700 border-rose-200";
       case "Leave":
         return "bg-amber-50 text-amber-700 border-amber-200";
+      case "Short Leave":
+        return "bg-sky-50 text-sky-700 border-sky-200";
       case "Half Day":
         return "bg-indigo-50 text-indigo-700 border-indigo-200";
       case "Weekend":
@@ -747,10 +750,11 @@ const Hrms = () => {
               </div>
               <div className="mt-3">
                 <p className="text-2xl font-bold text-emerald-600">
-                  {summaryData.present} Days Present
+                  {summaryData.present} Full Days
                 </p>
                 <p className="text-[11px] text-slate-400 mt-1">
-                  Half Days: {summaryData.halfDay} &bull; Weekends:{" "}
+                  Short Leave: {summaryData.shortLeave ?? 0} &bull; Half Days:{" "}
+                  {summaryData.halfDay} &bull; Weekends:{" "}
                   {summaryData.weekends}
                 </p>
               </div>
@@ -837,8 +841,11 @@ const Hrms = () => {
                 <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200">
                   L: Leave
                 </span>
+                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-sky-50 text-sky-700 border border-sky-200">
+                  SL: Short Leave (7-9 hrs)
+                </span>
                 <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200">
-                  HD: Half Day
+                  HD: Half Day (5-7 hrs)
                 </span>
               </div>
             </div>
@@ -906,7 +913,8 @@ const Hrms = () => {
                           record.status,
                         )}`}
                       >
-                        {record.status === "Half Day" ? "HD" : record.status}
+                        {{ "Half Day": "HD", "Short Leave": "SL" }[record.status] ||
+                          record.status}
                       </span>
                     </div>
 
@@ -1023,6 +1031,11 @@ const Hrms = () => {
                           style: "bg-rose-50 text-rose-700",
                         },
                         {
+                          label: "Short Leaves",
+                          value: yearlyData.yearSummary?.totalYearShortLeaves || 0,
+                          style: "bg-sky-50 text-sky-700",
+                        },
+                        {
                           label: "Half Days",
                           value: yearlyData.yearSummary?.totalYearHalfDays || 0,
                           style: "bg-indigo-50 text-indigo-700",
@@ -1073,6 +1086,7 @@ const Hrms = () => {
                               <th className="px-3 py-3">Month</th>
                               <th className="px-3 py-3">Present</th>
                               <th className="px-3 py-3">Absent</th>
+                              <th className="px-3 py-3">Short leave</th>
                               <th className="px-3 py-3">Half day</th>
                               <th className="px-3 py-3">Leaves</th>
                               <th className="px-3 py-3">Paid CL</th>
@@ -1098,6 +1112,9 @@ const Hrms = () => {
                                 </td>
                                 <td className="px-3 py-3">
                                   {monthReport.absent ?? 0}
+                                </td>
+                                <td className="px-3 py-3">
+                                  {monthReport.shortLeave ?? 0}
                                 </td>
                                 <td className="px-3 py-3">
                                   {monthReport.halfDay ?? 0}
@@ -1226,7 +1243,7 @@ const Hrms = () => {
                     </label>
                     <p className="rounded-xl bg-sky-50 px-3 py-2.5 text-xs text-sky-800">
                       {correctionForm.attendanceStatus === "present"
-                        ? "Punch times are optional."
+                        ? "With both punch times, worked hours decide: 9+ full day, 7-9 short leave, 5-7 half day, under 5 absent."
                         : "Marking absent removes this day's punch times and selfies."}
                     </p>
                     <div

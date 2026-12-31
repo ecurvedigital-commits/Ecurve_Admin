@@ -1,4 +1,5 @@
 import MySubtasks from "../../components/MySubtasks";
+import MyAttendance from "../../components/MyAttendance";
 import MyDocuments from "../../components/MyDocuments";
 import { useEffect, useState } from "react";
 import {
@@ -95,6 +96,7 @@ const EmployeeClientProjects = () => {
         <Topbar title="My Client Projects" role="employee" />
         <main className="flex-1 space-y-6 overflow-y-auto p-6 sm:p-8">
           <MySubtasks />
+          <MyAttendance />
           <MyDocuments />
           <ClientPromisesBoard role="employee" title="Promises assigned to me" compact />
           <div className="flex flex-col justify-between gap-4 rounded-3xl bg-gradient-to-r from-emerald-950 via-slate-900 to-teal-950 p-6 text-white sm:flex-row sm:items-center">
